@@ -80,7 +80,7 @@ import kotlin.math.sin
  */
 object BitHomeStyles {
     val styles = listOf(
-        "bento" to "Bento", "minimal" to "Minimal text", "feed" to "Feed", "ambient" to "Ambient",
+        "bitdroid2" to "bitDroid 2", "bento" to "Bento", "minimal" to "Minimal text", "feed" to "Feed", "ambient" to "Ambient",
         "stickers" to "Sticker stack", "paper" to "Paper", "terminal" to "Terminal", "arc" to "Arc dial",
         "mosaic" to "Mosaic", "focus" to "Focus list", "float" to "Float", "routine" to "Routine",
         "vinyl" to "Vinyl", "control" to "Control center",
@@ -88,6 +88,7 @@ object BitHomeStyles {
     val ids = styles.map { it.first }.toSet()
 
     fun hint(id: String): String = when (id) {
+        "bitdroid2" -> "Glass widgets over your wallpaper (the default)"
         "bento" -> "Huge clock and big widget tiles"
         "minimal" -> "Just app names, pure black"
         "feed" -> "What's happening, then live cards"
@@ -129,6 +130,7 @@ fun BitHomeStyle(model: LauncherModel, style: String, handler: ItemHandler) {
     val live = rememberLive()
     val ctx = LocalContext.current
     when (style) {
+        "bitdroid2" -> BitDroid2Home(model, live, handler)
         "bento" -> Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
             val parts = live.time.split(":")
             Text(parts.getOrElse(0) { "" }, color = Color.White, fontSize = 110.sp, fontWeight = FontWeight.Black, lineHeight = 100.sp)
@@ -446,6 +448,82 @@ private fun NowCard(model: LauncherModel, live: Live, modifier: Modifier, shape:
                 Text(np?.title ?: live.day, color = Color.White, fontSize = if (big) 32.sp else 20.sp, fontWeight = FontWeight.Black,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 np?.artist?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, maxLines = 1) }
+            }
+        }
+    }
+}
+
+
+/** Frosted glass over the wallpaper, the bitDroid 2 look. */
+private fun Modifier.glass2(shape: androidx.compose.ui.graphics.Shape): Modifier = this
+    .clip(shape)
+    .background(Color(0xFF12101E).copy(alpha = 0.55f))
+    .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+
+/**
+ * bitDroid 2 home: a bento of glass widgets on top (tall clock + weather-free day card, now
+ * playing, battery circle), then two rows of your favorite apps. Dock and search pill are the
+ * launcher's own (glass dock, search pill on).
+ */
+@Composable
+private fun BitDroid2Home(model: LauncherModel, live: Live, handler: ItemHandler) {
+    val ctx = LocalContext.current
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        val tilesH = (maxHeight * 0.5f).coerceIn(250.dp, 360.dp)
+        Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth().height(tilesH), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // tall clock tile: tap for the clock app
+                val parts = live.time.split(":")
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().glass2(RoundedCornerShape(36.dp))
+                        .clickable {
+                            runCatching {
+                                ctx.startActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(live.day.substringBefore(","), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+                    Column {
+                        Text(parts.getOrElse(0) { "" }, color = Color.White, fontSize = 84.sp,
+                            fontWeight = FontWeight.ExtraLight, lineHeight = 78.sp)
+                        Text(parts.getOrElse(1) { "" }, color = Color.White, fontSize = 84.sp,
+                            fontWeight = FontWeight.ExtraLight, lineHeight = 78.sp)
+                    }
+                    Text(live.day.substringAfter(", ", ""), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    NowCard(model, live, Modifier.fillMaxWidth().weight(1f), RoundedCornerShape(36.dp))
+                    Box(
+                        Modifier.fillMaxWidth().weight(1f).glass2(RoundedCornerShape(50))
+                            .clickable {
+                                runCatching {
+                                    ctx.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("${live.battery}%", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(if (live.charging) "Charging" else "Battery", color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(26.dp))
+            // two rows of favorites (not the ones already in the dock)
+            val dockKeys = model.dock.toSet()
+            val favs = favorites(model, 16).filter { it.key !in dockKeys }.take(8)
+            val icon = (maxWidth / 4 - 22.dp).coerceIn(48.dp, 68.dp)
+            favs.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                    row.forEach { e -> AppDot(e, icon, RoundedCornerShape(icon * 0.34f), handler) }
+                    repeat(4 - row.size) { Spacer(Modifier.size(icon)) }
+                }
             }
         }
     }

@@ -139,6 +139,10 @@ fun SetupFlow(model: LauncherModel) {
                         1 -> {
                             Title("Pick your home", "You can switch any time from Wallpaper & style.")
                             Spacer(Modifier.height(22.dp))
+                            // bitDroid 2: the default, glass widgets over your wallpaper
+                            StyleCard("bitDroid 2", "Glass over your wallpaper", homeStyle == "bitdroid2", model.devFavStyle == "bitdroid2",
+                                Modifier.fillMaxWidth().height(110.dp), onClick = { homeStyle = "bitdroid2" }) { BitDroid2Preview() }
+                            Spacer(Modifier.height(10.dp))
                             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 StyleCard("Bloom", "Big, round, colorful", homeStyle == "bloom", model.devFavStyle == "bloom",
                                     Modifier.weight(1f).fillMaxHeight(), onClick = { homeStyle = "bloom" }) { BloomPreview(shape) }
@@ -389,6 +393,29 @@ private fun StyleCard(
 }
 
 // ---------------------------------------------------------------- tiny previews
+@Composable
+private fun BitDroid2Preview() {
+    Column(
+        Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF7B5CFF), Color(0xFF0B0A14), Color(0xFFFF7A59))))
+            .padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(Color(0x8C12101E)))
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFF8A7A)))
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(50)).background(Color(0x8C12101E)))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+            listOf(0xFFC7BFFF, 0xFFFFD6C2, 0xFFBFF0E0, 0xFFFFD1E1).forEach {
+                Box(Modifier.size(6.dp).clip(RoundedCornerShape(2.dp)).background(Color(it)))
+            }
+        }
+    }
+}
+
 private val previewIcons = listOf(
     Color(0xFFFF8A5C), Color(0xFF58D1A8), Color(0xFFFFD166), Color(0xFF8C7CFF),
     Color(0xFFF09CE2), Color(0xFF8CD0F0), Color(0xFFC9C2FF), Color(0xFFFF6B78),

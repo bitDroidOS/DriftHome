@@ -163,6 +163,13 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
             // 0.15.1: every app keeps its own icon by default; Material You icons are an option
             prefs.edit().putInt("look", 15).putString("icon_theme", IconTheme.ORIGINAL).apply()
         }
+        if (prefs.getInt("look", 0) < 16) {
+            // 0.22: the bitDroid 2 redesign is the default home (switch back in Home settings > Style)
+            prefs.edit().putInt("look", 16).putString("top_style", "bitdroid2").putBoolean("glance", true)
+                .putString("icon_shape", "squircle").putString("icon_theme", IconTheme.MATERIAL_YOU)
+                .putString("dock_style", "glass").putBoolean("labels", false).putBoolean("grid_panel", false)
+                .putBoolean("search_pill", true).putInt("columns", 4).putFloat("icon_scale", 1.26f).apply()
+        }
     }
 
     val apps = mutableStateMapOf<String, AppEntry>()
@@ -261,7 +268,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         org.driftvane.launcher.ui.BitHomeStyles.styles
 
     /** The style Alex recommends (shown first in setup with a "Dev's Fav" tag). */
-    val devFavStyle = "bloom"
+    val devFavStyle = "bitdroid2"
 
     /** Page swipe animation on the home screen ("slide" is the original). */
     var pageAnim by mutableStateOf(prefs.getString("page_anim", PageAnim.SLIDE)!!)
@@ -270,6 +277,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
 
     /** Apply a home style and the look that goes with it (users can still tweak it after). */
     fun applyHomeStyle(style: String, shape: String? = null) {
+        if (style == "bitdroid2") { applyBitDroid2(); return }
         if (org.driftvane.launcher.ui.isMorphLike(style)) { applyMorphLike(style, shape ?: iconShape.takeIf { it != "rounded" } ?: "squircle"); return }
         prefs.edit().putString("top_style", style).putBoolean("glance", true)
             .putString("icon_shape", if (style == "stock") "circle" else "rounded").putString("icon_theme", IconTheme.ORIGINAL)
@@ -287,6 +295,28 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         libraryStyle = LibraryStyle.FOLDERS
         columns = 4
         iconTheme = IconTheme.ORIGINAL
+        reload()
+        reflowAll()
+    }
+
+    /** bitDroid 2: glass dock, search pill, pastel Material You icons, the glass bento page. */
+    private fun applyBitDroid2() {
+        prefs.edit().putString("top_style", "bitdroid2").putBoolean("glance", true)
+            .putString("icon_shape", "squircle").putString("icon_theme", IconTheme.MATERIAL_YOU)
+            .putString("dock_style", "glass").putBoolean("labels", false).putBoolean("grid_panel", false)
+            .putBoolean("search_pill", true).putInt("columns", 4).putFloat("icon_scale", 1.26f)
+            .putString("library", LibraryStyle.BENTO).apply()
+        topStyle = "bitdroid2"
+        showGlance = true
+        iconShape = "squircle"
+        dockStyle = "glass"
+        showLabels = false
+        gridPanel = false
+        searchPill = true
+        iconScale = 1.26f
+        libraryStyle = LibraryStyle.BENTO
+        columns = 4
+        iconTheme = IconTheme.MATERIAL_YOU
         reload()
         reflowAll()
     }
