@@ -470,6 +470,7 @@ private fun BitDroid2Home(model: LauncherModel, live: Live, handler: ItemHandler
     val ctx = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         val tilesH = (maxHeight * 0.5f).coerceIn(250.dp, 360.dp)
+        val icon = (maxWidth / 4 - 22.dp).coerceIn(48.dp, 68.dp)
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().height(tilesH), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -518,7 +519,6 @@ private fun BitDroid2Home(model: LauncherModel, live: Live, handler: ItemHandler
             // two rows of favorites (not the ones already in the dock)
             val dockKeys = model.dock.toSet()
             val favs = favorites(model, 16).filter { it.key !in dockKeys }.take(8)
-            val icon = (maxWidth / 4 - 22.dp).coerceIn(48.dp, 68.dp)
             favs.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.SpaceAround) {
                     row.forEach { e -> AppDot(e, icon, RoundedCornerShape(icon * 0.34f), handler) }
