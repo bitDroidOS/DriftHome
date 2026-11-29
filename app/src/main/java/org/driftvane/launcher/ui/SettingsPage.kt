@@ -381,7 +381,7 @@ private fun styleHint(id: String) = when (id) {
     "stack" -> "A deck of cards you flick through"
     "stock" -> "Classic grid with app names, like stock"
     "dashboard" -> "Big clock with glance cards"
-    else -> "Info on the left, apps on the right"
+    else -> BitHomeStyles.hint(id)
 }
 
 private fun dockName(id: String) = when (id) { "clear" -> "Clear"; "solid" -> "Solid"; "line" -> "Line"; "tonal" -> "Tonal"; else -> "Tinted card" }

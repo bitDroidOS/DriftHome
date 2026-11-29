@@ -110,6 +110,11 @@ fun HomePage(
 ) {
     val cellH = cellHeight(model)
     val p = model.pages.getOrNull(page) ?: return
+    // bitDroid home styles: page one is a whole-page layout (the other pages stay a normal grid)
+    if (page == 0 && model.topStyle in BitHomeStyles.ids) {
+        Box(Modifier.fillMaxWidth().height(cellH * model.rows)) { BitHomeStyle(model, model.topStyle, handler) }
+        return
+    }
     if (page == 0 && model.showGlance && model.topStyle == "orbit") {
         Box(Modifier.fillMaxWidth().height(cellH * model.rows)) { OrbitPage(model, p.items, handler) }
         return

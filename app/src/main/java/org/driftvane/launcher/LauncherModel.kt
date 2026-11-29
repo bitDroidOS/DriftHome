@@ -257,7 +257,8 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         private set
 
     /** Home styles offered in setup (id to name). */
-    val homeStyles = listOf("bloom" to "Bloom", "morph" to "Morph", "orbit" to "Orbit", "stock" to "Classic")
+    val homeStyles = listOf("bloom" to "Bloom", "morph" to "Morph", "orbit" to "Orbit", "stock" to "Classic") +
+        org.driftvane.launcher.ui.BitHomeStyles.styles
 
     /** The style Alex recommends (shown first in setup with a "Dev's Fav" tag). */
     val devFavStyle = "bloom"
