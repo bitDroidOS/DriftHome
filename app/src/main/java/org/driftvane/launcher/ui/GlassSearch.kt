@@ -64,7 +64,7 @@ private val SETTINGS = listOf(
     SettingHit("Display", "Brightness, dark theme, refresh rate", listOf("display", "screen", "brightness", "dark", "refresh", "hz", "font size"), Settings.ACTION_DISPLAY_SETTINGS),
     SettingHit("Wallpaper & style", "Wallpaper, colors, clock", listOf("wallpaper", "style", "color", "theme", "clock", "icon"), "android.intent.action.SET_WALLPAPER"),
     SettingHit("Sound & vibration", "Volume, ringtone, vibration", listOf("sound", "volume", "ringtone", "vibrat", "haptic", "silent"), Settings.ACTION_SOUND_SETTINGS),
-    SettingHit("Notifications", "App notifications, history", listOf("notification", "alerts", "badges"), Settings.ACTION_NOTIFICATION_SETTINGS),
+    SettingHit("Notifications", "App notifications, history", listOf("notification", "alerts", "badges"), "android.settings.NOTIFICATION_SETTINGS"),
     SettingHit("Do Not Disturb & modes", "Bedtime, DND", listOf("dnd", "disturb", "bedtime", "mode", "focus", "quiet"), "android.settings.ZEN_MODE_SETTINGS"),
     SettingHit("Battery", "Usage, saver", listOf("battery", "power", "saver", "charging"), Intent.ACTION_POWER_USAGE_SUMMARY),
     SettingHit("Storage", "Free up space", listOf("storage", "space", "memory", "files"), Settings.ACTION_INTERNAL_STORAGE_SETTINGS),
