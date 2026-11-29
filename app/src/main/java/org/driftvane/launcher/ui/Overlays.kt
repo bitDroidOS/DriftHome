@@ -232,6 +232,7 @@ fun HomeMenu(
 @Composable
 fun FolderOverlay(model: LauncherModel, id: String, handler: ItemHandler) {
     val folder = model.folders[id] ?: return
+    if (model.topStyle == "bitdroid2") { GlassFolder(model, id, handler); return }
     var name by remember(id) { mutableStateOf(folder.name) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 22.dp),
@@ -458,4 +459,93 @@ private fun PeekSection(pkg: String, t: BloomTones, onClose: () -> Unit) {
 private fun ago(t: Long): String {
     val m = ((System.currentTimeMillis() - t) / 60000).coerceAtLeast(0)
     return when { m < 1 -> "now"; m < 60 -> "${m}m"; m < 1440 -> "${m / 60}h"; else -> "${m / 1440}d" }
+}
+
+
+/**
+ * bitDroid 2 folder: one big glass card. The name sits inside it (tap to rename), apps are three
+ * big icons to a row in pages of six (swipe for more), and Add apps picks more from a list.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun GlassFolder(model: LauncherModel, id: String, handler: ItemHandler) {
+    val folder = model.folders[id] ?: return
+    var name by remember(id) { mutableStateOf(folder.name) }
+    var picking by remember(id) { mutableStateOf(false) }
+    val pages = folder.apps.chunked(6)
+    val pager = androidx.compose.foundation.pager.rememberPagerState { pages.size.coerceAtLeast(1) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().glass2(RoundedCornerShape(44.dp)).swallowTaps().padding(22.dp)) {
+            BasicTextField(
+                value = name,
+                onValueChange = { name = it; model.renameFolder(id, it) },
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.W800),
+                cursorBrush = SolidColor(Color.White),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            )
+            if (picking) {
+                val inFolder = folder.apps.toSet()
+                val others = remember(model.apps.size) { model.visibleApps().sortedBy { it.label.lowercase() } }
+                LazyColumn(Modifier.fillMaxWidth().height(360.dp)) {
+                    items(others.size) { i ->
+                        val a = others[i]
+                        val on = a.key in inFolder
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                .clickable(enabled = !on) { model.addToFolder(id, listOf(a.key)) }
+                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LibIcon(a, 40f, false, handler, model)
+                            Text(a.label, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                            Text(if (on) "✓" else "+", color = if (on) Color(0xFFC7BFFF) else Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else {
+                androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth()) { p ->
+                    Column {
+                        pages.getOrElse(p) { emptyList() }.chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                                row.forEach { k ->
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                        var pressed by remember { mutableStateOf(false) }
+                                        val topLeft = remember { arrayOf(Offset.Zero) }
+                                        val bounds = remember { arrayOf(Rect.Zero) }
+                                        Box(
+                                            Modifier.onGloballyPositioned { topLeft[0] = it.positionInRoot() }
+                                                .iconGestures(
+                                                    editMode = false,
+                                                    rootTopLeft = { topLeft[0] },
+                                                    onPress = { pressed = it },
+                                                    onTap = { handler.tap(k, bounds[0]) },
+                                                    onMenu = { handler.menu(k, bounds[0]) },
+                                                    onDragStart = { handler.dragStart(k, Source.InFolder(id), it) },
+                                                    onDragMove = { handler.dragMove(it) },
+                                                    onDragEnd = { handler.dragEnd() },
+                                                )
+                                        ) { HomeItem(model, k, 70f, true, pressed, onBounds = { bounds[0] = it }) }
+                                    }
+                                }
+                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
+                if (pages.size > 1) {
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
+                        repeat(pages.size) { i ->
+                            Box(Modifier.padding(horizontal = 3.dp).size(8.dp).clip(RoundedCornerShape(50))
+                                .background(if (i == pager.currentPage) Color.White else Color.White.copy(alpha = 0.35f)))
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Box(
+            Modifier.glass2(RoundedCornerShape(50)).clickable { picking = !picking }.padding(horizontal = 22.dp, vertical = 12.dp),
+        ) { Text(if (picking) "Done" else "+ Add apps", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.W700) }
+    }
 }

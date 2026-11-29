@@ -231,6 +231,7 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                         item {
                             Group(title = "Style") {
                                 listOf(
+                                    Triple(LibraryStyle.GLASS, "bitDroid 2", "Glass: search, category chips, suggested, A–Z"),
                                     Triple(LibraryStyle.BENTO, "Bento", "Colorful category tiles; swipe up anywhere"),
                                     Triple(LibraryStyle.FOLDERS, "Folders", "All / Categories tabs, folders, search at the bottom"),
                                     Triple(LibraryStyle.SMART, "Smart categories", "Suggestions, recently added, auto-sorted groups"),
@@ -238,7 +239,7 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                                     Triple(LibraryStyle.LIST, "A–Z list", "Every app in one list"),
                                     Triple(LibraryStyle.DRAWER, "Swipe-up drawer", "No library page; swipe up anywhere"),
                                 ).forEachIndexed { i, (id, n, h) ->
-                                    CheckRow(n, h, model.libraryStyle == id, model.accent, last = i == 4) { model.changeLibrary(id) }
+                                    CheckRow(n, h, model.libraryStyle == id, model.accent, last = i == 6) { model.changeLibrary(id) }
                                 }
                             }
                         }
@@ -386,7 +387,7 @@ private fun styleHint(id: String) = when (id) {
 
 private fun dockName(id: String) = when (id) { "clear" -> "Clear"; "solid" -> "Solid"; "line" -> "Line"; "tonal" -> "Tonal"; else -> "Tinted card" }
 private fun libraryName(id: String) = when (id) {
-    LibraryStyle.FOLDERS -> "Folders"; LibraryStyle.CARDS -> "Category cards"; LibraryStyle.LIST -> "A–Z list"; LibraryStyle.DRAWER -> "Swipe-up drawer"; LibraryStyle.BENTO -> "Bento"; else -> "Smart categories"
+    LibraryStyle.FOLDERS -> "Folders"; LibraryStyle.CARDS -> "Category cards"; LibraryStyle.LIST -> "A–Z list"; LibraryStyle.DRAWER -> "Swipe-up drawer"; LibraryStyle.BENTO -> "Bento"; LibraryStyle.GLASS -> "bitDroid 2"; else -> "Smart categories"
 }
 private fun themeHint(id: String) = when (id) {
     IconTheme.MATERIAL_YOU -> "Every app on your wallpaper's lilac, like the system apps"

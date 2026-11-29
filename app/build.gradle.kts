@@ -12,8 +12,8 @@ android {
         applicationId = "org.driftvane.launcher"
         minSdk = 33
         targetSdk = 36
-        versionCode = 59
-        versionName = "0.22.0"
+        versionCode = 62
+        versionName = "0.25.0"
         manifestPlaceholders["appLabel"] = "bitHome"
     }
 

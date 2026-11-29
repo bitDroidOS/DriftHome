@@ -50,6 +50,7 @@ val Squircle = SquircleShape()
 /** Icon shapes users can pick in Home settings → Icons. */
 object IconShapes {
     val all = listOf(
+        "bitdroid" to "bitDroid",
         "squircle" to "Squircle",
         "rounded" to "Rounded",
         "pebble" to "Pebble",
@@ -59,6 +60,7 @@ object IconShapes {
     )
 
     fun shape(id: String): Shape = when (id) {
+        "bitdroid" -> RoundedCornerShape(34)   // the bitDroid 2 home icon shape
         "rounded" -> RoundedCornerShape(26)
         "pebble" -> SquircleShape(3.2)
         "teardrop" -> RoundedCornerShape(50, 50, 50, 14)

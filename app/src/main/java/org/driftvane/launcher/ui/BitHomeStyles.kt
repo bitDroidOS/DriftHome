@@ -454,12 +454,6 @@ private fun NowCard(model: LauncherModel, live: Live, modifier: Modifier, shape:
 }
 
 
-/** Frosted glass over the wallpaper, the bitDroid 2 look. */
-private fun Modifier.glass2(shape: androidx.compose.ui.graphics.Shape): Modifier = this
-    .clip(shape)
-    .background(Color(0xFF12101E).copy(alpha = 0.55f))
-    .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
-
 /**
  * bitDroid 2 home: a bento of glass widgets on top (tall clock + weather-free day card, now
  * playing, battery circle), then two rows of your favorite apps. Dock and search pill are the
@@ -521,7 +515,7 @@ private fun BitDroid2Home(model: LauncherModel, live: Live, handler: ItemHandler
             val favs = favorites(model, 16).filter { it.key !in dockKeys }.take(8)
             favs.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                    row.forEach { e -> AppDot(e, icon, RoundedCornerShape(icon * 0.34f), handler) }
+                    row.forEach { e -> AppDot(e, icon, LocalIconShape.current, handler) }
                     repeat(4 - row.size) { Spacer(Modifier.size(icon)) }
                 }
             }

@@ -127,6 +127,7 @@ fun isMorphLike(style: String) = style == "morph" || style == "orbit" || style =
 
 /** The one shape every tile and widget uses, following the icon shape picked in Wallpaper & style. */
 fun tileShape(iconShape: String): Shape = when (iconShape) {
+    "bitdroid" -> RoundedCornerShape(34)
     "circle" -> RoundedCornerShape(50)
     "square" -> RoundedCornerShape(14.dp)
     "rounded" -> RoundedCornerShape(26.dp)

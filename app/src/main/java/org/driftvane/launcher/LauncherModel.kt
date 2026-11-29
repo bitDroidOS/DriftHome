@@ -95,6 +95,8 @@ object LibraryStyle {
     const val DRAWER = "drawer"
     /** Bloom-colored bento category tiles in a swipe-up drawer (the default). */
     const val BENTO = "bento"
+    /** bitDroid 2: glass search, category chips, suggested apps, A–Z with a scrubber. */
+    const val GLASS = "glass"
 }
 
 object SwipeDown {
@@ -163,10 +165,18 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
             // 0.15.1: every app keeps its own icon by default; Material You icons are an option
             prefs.edit().putInt("look", 15).putString("icon_theme", IconTheme.ORIGINAL).apply()
         }
+        if (prefs.getInt("look", 0) == 17) {
+            // 0.24: the bitDroid 2 glass app drawer
+            prefs.edit().putInt("look", 18).putString("library", LibraryStyle.GLASS).apply()
+        }
+        if (prefs.getInt("look", 0) in 16 until 17) {
+            // 0.23: the bitDroid 2 icon shape everywhere (drawer, folders, dock, search, widgets)
+            prefs.edit().putInt("look", 18).putString("icon_shape", "bitdroid").putString("library", LibraryStyle.GLASS).apply()
+        }
         if (prefs.getInt("look", 0) < 16) {
             // 0.22: the bitDroid 2 redesign is the default home (switch back in Home settings > Style)
-            prefs.edit().putInt("look", 16).putString("top_style", "bitdroid2").putBoolean("glance", true)
-                .putString("icon_shape", "squircle").putString("icon_theme", IconTheme.MATERIAL_YOU)
+            prefs.edit().putInt("look", 18).putString("library", LibraryStyle.GLASS).putString("top_style", "bitdroid2").putBoolean("glance", true)
+                .putString("icon_shape", "bitdroid").putString("icon_theme", IconTheme.MATERIAL_YOU)
                 .putString("dock_style", "glass").putBoolean("labels", false).putBoolean("grid_panel", false)
                 .putBoolean("search_pill", true).putInt("columns", 4).putFloat("icon_scale", 1.26f).apply()
         }
@@ -206,13 +216,13 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         private set
     var showDock by mutableStateOf(prefs.getBoolean("dock", true))
         private set
-    var libraryStyle by mutableStateOf(prefs.getString("library", LibraryStyle.BENTO)!!)
+    var libraryStyle by mutableStateOf(prefs.getString("library", LibraryStyle.GLASS)!!)
         private set
     var swipeDown by mutableStateOf(prefs.getString("swipe_down", SwipeDown.NOTIFICATIONS)!!)
         private set
     var glassStrength by mutableStateOf(prefs.getFloat("glass", 0.72f))
         private set
-    var iconShape by mutableStateOf(prefs.getString("icon_shape", "squircle")!!)
+    var iconShape by mutableStateOf(prefs.getString("icon_shape", "bitdroid")!!)
         private set
     // bitDroid: glass icons are gone; anyone who had them gets the original icons
     var iconTheme by mutableStateOf(prefs.getString("icon_theme", IconTheme.OUTLINE)!!.let {
@@ -302,19 +312,19 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     /** bitDroid 2: glass dock, search pill, pastel Material You icons, the glass bento page. */
     private fun applyBitDroid2() {
         prefs.edit().putString("top_style", "bitdroid2").putBoolean("glance", true)
-            .putString("icon_shape", "squircle").putString("icon_theme", IconTheme.MATERIAL_YOU)
+            .putString("icon_shape", "bitdroid").putString("icon_theme", IconTheme.MATERIAL_YOU)
             .putString("dock_style", "glass").putBoolean("labels", false).putBoolean("grid_panel", false)
             .putBoolean("search_pill", true).putInt("columns", 4).putFloat("icon_scale", 1.26f)
-            .putString("library", LibraryStyle.BENTO).apply()
+            .putString("library", LibraryStyle.GLASS).apply()
         topStyle = "bitdroid2"
         showGlance = true
-        iconShape = "squircle"
+        iconShape = "bitdroid"
         dockStyle = "glass"
         showLabels = false
         gridPanel = false
         searchPill = true
         iconScale = 1.26f
-        libraryStyle = LibraryStyle.BENTO
+        libraryStyle = LibraryStyle.GLASS
         columns = 4
         iconTheme = IconTheme.MATERIAL_YOU
         reload()
@@ -985,6 +995,15 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
             pages[page] = pages[page].copy(items = list)
         }
         cleanupFolders(); compact(); save()
+    }
+
+    /** Add apps to a folder from its Add apps picker. */
+    fun addToFolder(id: String, keys: Collection<String>) {
+        val f = folders[id] ?: return
+        val add = keys.filter { it !in f.apps && !isFolder(it) }
+        if (add.isEmpty()) return
+        folders[id] = f.copy(apps = f.apps + add)
+        save()
     }
 
     fun renameFolder(id: String, name: String) {

@@ -57,6 +57,7 @@ import org.driftvane.launcher.LauncherModel
  */
 @Composable
 fun SearchOverlay(model: LauncherModel, onLaunch: (String, Rect) -> Unit, onClose: () -> Unit) {
+    if (model.topStyle == "bitdroid2") { GlassSearch(model, onLaunch, onClose); return }
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }

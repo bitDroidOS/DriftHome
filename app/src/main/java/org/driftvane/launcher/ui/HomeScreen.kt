@@ -135,7 +135,8 @@ fun HomeScreen(
             model.cellH = avail.coerceIn(80.dp, 140.dp)
         }
     }
-    val drawerMode = model.libraryStyle == LibraryStyle.DRAWER || model.libraryStyle == LibraryStyle.BENTO
+    val drawerMode = model.libraryStyle == LibraryStyle.DRAWER || model.libraryStyle == LibraryStyle.BENTO ||
+        model.libraryStyle == LibraryStyle.GLASS
     val pageCount = model.pages.size + if (drawerMode) 0 else 1
     val pager = rememberPagerState { pageCount }
     val drag = remember { DragState() }
