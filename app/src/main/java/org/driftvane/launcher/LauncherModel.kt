@@ -165,20 +165,12 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
             // 0.15.1: every app keeps its own icon by default; Material You icons are an option
             prefs.edit().putInt("look", 15).putString("icon_theme", IconTheme.ORIGINAL).apply()
         }
-        if (prefs.getInt("look", 0) == 17) {
-            // 0.24: the bitDroid 2 glass app drawer
-            prefs.edit().putInt("look", 18).putString("library", LibraryStyle.GLASS).apply()
-        }
-        if (prefs.getInt("look", 0) in 16 until 17) {
-            // 0.23: the bitDroid 2 icon shape everywhere (drawer, folders, dock, search, widgets)
-            prefs.edit().putInt("look", 18).putString("icon_shape", "bitdroid").putString("library", LibraryStyle.GLASS).apply()
-        }
-        if (prefs.getInt("look", 0) < 16) {
-            // 0.22: the bitDroid 2 redesign is the default home (switch back in Home settings > Style)
-            prefs.edit().putInt("look", 18).putString("library", LibraryStyle.GLASS).putString("top_style", "bitdroid2").putBoolean("glance", true)
-                .putString("icon_shape", "bitdroid").putString("icon_theme", IconTheme.MATERIAL_YOU)
-                .putString("dock_style", "glass").putBoolean("labels", false).putBoolean("grid_panel", false)
-                .putBoolean("search_pill", true).putInt("columns", 4).putFloat("icon_scale", 1.26f).apply()
+        if (prefs.getInt("look", 0) < 19) {
+            // 0.26: Bloom is the default home again, the Bento library, every app's own icon in
+            // the bitDroid shape. The style is applied once the home screen has loaded.
+            prefs.edit().putInt("look", 19).putString("pending_style", "bloom")
+                .putString("library", LibraryStyle.BENTO).putString("icon_theme", IconTheme.ORIGINAL)
+                .putString("icon_shape", "bitdroid").apply()
         }
     }
 
@@ -203,7 +195,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     var showGlance by mutableStateOf(prefs.getBoolean("glance", true))
         private set
     /** What sits at the top of the first page: "dashboard" (tonal cards) or "bold" (big clock). */
-    var topStyle by mutableStateOf(prefs.getString("top_style", "bold")!!)
+    var topStyle by mutableStateOf(prefs.getString("top_style", "bloom")!!)
         private set
     /** Solid tonal panel behind the app grid. */
     var gridPanel by mutableStateOf(prefs.getBoolean("grid_panel", false))
@@ -216,7 +208,8 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         private set
     var showDock by mutableStateOf(prefs.getBoolean("dock", true))
         private set
-    var libraryStyle by mutableStateOf(prefs.getString("library", LibraryStyle.GLASS)!!)
+    var libraryStyle by mutableStateOf(prefs.getString("library", LibraryStyle.BENTO)!!.let {
+        if (it == LibraryStyle.BENTO || it == LibraryStyle.DRAWER) it else LibraryStyle.BENTO })
         private set
     var swipeDown by mutableStateOf(prefs.getString("swipe_down", SwipeDown.NOTIFICATIONS)!!)
         private set
@@ -274,11 +267,10 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         private set
 
     /** Home styles offered in setup (id to name). */
-    val homeStyles = listOf("bloom" to "Bloom", "morph" to "Morph", "orbit" to "Orbit", "stock" to "Classic") +
-        org.driftvane.launcher.ui.BitHomeStyles.styles
+    val homeStyles = listOf("bloom" to "Bloom", "bitdroid2" to "bitDroid 2", "feed" to "Feed")
 
     /** The style Alex recommends (shown first in setup with a "Dev's Fav" tag). */
-    val devFavStyle = "bitdroid2"
+    val devFavStyle = "bloom"
 
     /** Page swipe animation on the home screen ("slide" is the original). */
     var pageAnim by mutableStateOf(prefs.getString("page_anim", PageAnim.SLIDE)!!)
@@ -288,21 +280,21 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     /** Apply a home style and the look that goes with it (users can still tweak it after). */
     fun applyHomeStyle(style: String, shape: String? = null) {
         if (style == "bitdroid2") { applyBitDroid2(); return }
-        if (org.driftvane.launcher.ui.isMorphLike(style)) { applyMorphLike(style, shape ?: iconShape.takeIf { it != "rounded" } ?: "squircle"); return }
+        if (org.driftvane.launcher.ui.isMorphLike(style)) { applyMorphLike(style, "bitdroid"); return }
         prefs.edit().putString("top_style", style).putBoolean("glance", true)
-            .putString("icon_shape", if (style == "stock") "circle" else "rounded").putString("icon_theme", IconTheme.ORIGINAL)
+            .putString("icon_shape", "bitdroid").putString("icon_theme", IconTheme.ORIGINAL)
             .putString("dock_style", "clear").putBoolean("labels", style == "stock").putBoolean("grid_panel", false)
             .putBoolean("search_pill", true).putInt("columns", 4).putFloat("icon_scale", if (style == "stock") 1.12f else 1.26f)
-            .putString("library", LibraryStyle.FOLDERS).apply()
+            .putString("library", LibraryStyle.BENTO).apply()
         topStyle = style
         showGlance = true
-        iconShape = if (style == "stock") "circle" else "rounded"
+        iconShape = "bitdroid"
         dockStyle = "clear"
         showLabels = style == "stock"
         gridPanel = false
         searchPill = true
         iconScale = if (style == "stock") 1.12f else 1.26f
-        libraryStyle = LibraryStyle.FOLDERS
+        libraryStyle = LibraryStyle.BENTO
         columns = 4
         iconTheme = IconTheme.ORIGINAL
         reload()
@@ -312,10 +304,10 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     /** bitDroid 2: glass dock, search pill, pastel Material You icons, the glass bento page. */
     private fun applyBitDroid2() {
         prefs.edit().putString("top_style", "bitdroid2").putBoolean("glance", true)
-            .putString("icon_shape", "bitdroid").putString("icon_theme", IconTheme.MATERIAL_YOU)
+            .putString("icon_shape", "bitdroid").putString("icon_theme", IconTheme.ORIGINAL)
             .putString("dock_style", "glass").putBoolean("labels", false).putBoolean("grid_panel", false)
             .putBoolean("search_pill", true).putInt("columns", 4).putFloat("icon_scale", 1.26f)
-            .putString("library", LibraryStyle.GLASS).apply()
+            .putString("library", LibraryStyle.BENTO).apply()
         topStyle = "bitdroid2"
         showGlance = true
         iconShape = "bitdroid"
@@ -324,9 +316,9 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         gridPanel = false
         searchPill = true
         iconScale = 1.26f
-        libraryStyle = LibraryStyle.GLASS
+        libraryStyle = LibraryStyle.BENTO
         columns = 4
-        iconTheme = IconTheme.MATERIAL_YOU
+        iconTheme = IconTheme.ORIGINAL
         reload()
         reflowAll()
     }
@@ -369,10 +361,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
             ensurePage(0)
             val tiles = buildList {
                 add(WidgetItem(DT_CLOCK, 0, 0, 4, 2))
-                if (iconRows(0) >= 4) {
-                    add(WidgetItem(-5, 0, 2, 1, 1))
-                    add(WidgetItem(DT_MUSIC, 1, 2, 3, 1))
-                }
+                if (iconRows(0) >= 4) add(WidgetItem(DT_MUSIC, 0, 2, 4, 1))
             }
             pages[0] = pages[0].copy(widgets = tiles + pages[0].widgets)
         }
@@ -560,6 +549,15 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
                     val w = pages[0].widgets[bat.second]
                     if (w.row != 2) setWidgetRect(DT_BATTERY, 0, 2, w.spanX.coerceAtMost(columns), 1)
                 }
+            }
+            // the Bloom weather badge is gone (bitPrecip's Now widget replaces it)
+            if (pages.any { p -> p.widgets.any { it.id == -5 } }) {
+                for (i in pages.indices) pages[i] = pages[i].copy(widgets = pages[i].widgets.filter { it.id != -5 })
+                save()
+            }
+            prefs.getString("pending_style", null)?.let { st ->
+                prefs.edit().remove("pending_style").apply()
+                applyHomeStyle(st)
             }
             if (prefs.getBoolean("pending_reflow", false)) {
                 prefs.edit().remove("pending_reflow").apply()

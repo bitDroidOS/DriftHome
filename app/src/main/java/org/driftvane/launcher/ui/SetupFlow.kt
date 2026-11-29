@@ -88,11 +88,14 @@ private val Muted = Color(0xFFB4ADC2)
 @Composable
 fun SetupFlow(model: LauncherModel) {
     val context = LocalContext.current
-    var step by remember { mutableIntStateOf(0) }
-    var homeStyle by remember { mutableStateOf(model.devFavStyle) }
+    // bitDroid: the step and your pick are saved, so coming back from Wallpaper & style (which
+    // restarts the home screen when the colors change) picks up right where you left off
+    val sp = remember { context.getSharedPreferences("setup_progress", android.content.Context.MODE_PRIVATE) }
+    var step by remember { mutableIntStateOf(sp.getInt("step", 0)) }
+    var homeStyle by remember { mutableStateOf(sp.getString("style", null) ?: model.devFavStyle) }
+    LaunchedEffect(step, homeStyle) { sp.edit().putInt("step", step).putString("style", homeStyle).apply() }
     var shape by remember { mutableStateOf(model.iconShape.takeIf { it != "rounded" } ?: "squircle") }
-    val last = 3
-    var vibe by remember { mutableStateOf<Int?>(null) }
+    val last = 2
     BackHandler(enabled = step > 0) { step-- }
     val accent = model.accent
 
@@ -138,29 +141,14 @@ fun SetupFlow(model: LauncherModel) {
                     when (s) {
                         0 -> Welcome()
                         1 -> {
-                            Title("Pick your vibe", "A wallpaper and colors to start with. You can change all of this later.")
+                            Title("Pick your home", "You can switch any time in Home settings.")
                             Spacer(Modifier.height(22.dp))
-                            VibePicker(vibe) { vibe = it }
-                        }
-                        2 -> {
-                            Title("Pick your home", "You can switch any time from Wallpaper & style.")
-                            Spacer(Modifier.height(22.dp))
-                            // bitDroid 2: the default, glass widgets over your wallpaper
-                            StyleCard("bitDroid 2", "Glass over your wallpaper", homeStyle == "bitdroid2", model.devFavStyle == "bitdroid2",
-                                Modifier.fillMaxWidth().height(110.dp), onClick = { homeStyle = "bitdroid2" }) { BitDroid2Preview() }
-                            Spacer(Modifier.height(10.dp))
                             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                StyleCard("Bloom", "Big, round, colorful", homeStyle == "bloom", model.devFavStyle == "bloom",
-                                    Modifier.weight(1f).fillMaxHeight(), onClick = { homeStyle = "bloom" }) { BloomPreview(shape) }
-                                StyleCard("Morph", "Tiles and widgets", homeStyle == "morph", model.devFavStyle == "morph",
-                                    Modifier.weight(1f).fillMaxHeight(), onClick = { homeStyle = "morph" }) { MorphPreview(shape, accent) }
-                                StyleCard("Orbit", "Apps in a ring", homeStyle == "orbit", model.devFavStyle == "orbit",
-                                    Modifier.weight(1f).fillMaxHeight(), onClick = { homeStyle = "orbit" }) { OrbitPreview(shape) }
+                                model.homeStyles.forEach { (id, n) ->
+                                    HomeStylePreviewCard(id, n, homeStyle == id, id == model.devFavStyle,
+                                        Modifier.weight(1f).fillMaxHeight()) { homeStyle = id }
+                                }
                             }
-                            Spacer(Modifier.height(10.dp))
-                            // bitDroid: Classic, the plain stock look (no Material You)
-                            StyleCard("Classic", "Plain stock look", homeStyle == "stock", false,
-                                Modifier.fillMaxWidth().height(96.dp), onClick = { homeStyle = "stock" }) { ClassicPreview() }
                         }
                         else -> {
                             Title("Make it yours", "Here's where everything lives.")
@@ -191,7 +179,7 @@ fun SetupFlow(model: LauncherModel) {
                                         )
                                     }
                                 }
-                                TipCard("Change your look", "Hold an empty spot on the home screen, then Wallpaper & style. Switch between Bloom, Morph and Orbit, or change your wallpaper and icon shape.")
+                                TipCard("Change your look", "Hold an empty spot on the home screen, then Wallpaper & style. Switch between Bloom, bitDroid 2 and Feed, or change your wallpaper and icon shape.")
                                 TipCard("Move or remove anything", "Hold a tile, a widget or the search bar to drag it around or drop it on Remove.")
                                 TipCard("Your apps", "Swipe up for all your apps. Swipe down for notifications.")
                                 ActionCard("${romName()} Enhancements", "Lock screen, glance bar, Quick Settings and more. It's the first thing in Settings.") {
@@ -211,8 +199,10 @@ fun SetupFlow(model: LauncherModel) {
                 }
                 Spacer(Modifier.weight(1f))
                 OutlinePill(if (step == 0) "Let's go" else if (step == last) "Done" else "Next", filled = step == last) {
-                    if (step == 1) vibe?.let { v -> applyVibe(context, v) }
-                    if (step < last) step++ else model.finishSetup(homeStyle, shape)
+                    if (step < last) step++ else {
+                        sp.edit().clear().apply()
+                        model.finishSetup(homeStyle, shape)
+                    }
                 }
             }
         }
@@ -523,75 +513,4 @@ private fun ClassicPreview() {
             size = androidx.compose.ui.geometry.Size(size.width * 0.76f, size.height * 0.16f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height * 0.08f))
     }
-}
-
-
-// ------------------------------------------------------------------ Pick your vibe
-
-/** Name, subtitle and the three glow colors (plus the base) of each vibe. */
-private data class Vibe(val name: String, val sub: String, val base: Long, val glows: List<Long>)
-
-private val VIBES = listOf(
-    Vibe("bitDroid 2", "Glass", 0xFF0E1230, listOf(0xFF7B5CFF, 0xFFC2508F, 0xFF1FA69A)),
-    Vibe("Sunset", "Warm", 0xFF1A0F12, listOf(0xFFFF9A6B, 0xFFE0507A, 0xFF7A3CFF)),
-    Vibe("Mint", "Calm", 0xFF071A1A, listOf(0xFF1FB8A6, 0xFF4F8CFF, 0xFFA6F0C6)),
-    Vibe("OLED", "Pure black", 0xFF000000, emptyList()),
-)
-
-@Composable
-private fun VibePicker(selected: Int?, onPick: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        VIBES.chunked(2).forEachIndexed { r, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEachIndexed { c, v ->
-                    val i = r * 2 + c
-                    val on = selected == i
-                    Box(
-                        Modifier.weight(1f).height(190.dp).clip(RoundedCornerShape(30.dp))
-                            .background(
-                                if (v.glows.isEmpty()) Brush.linearGradient(listOf(Color.Black, Color.Black))
-                                else Brush.linearGradient(listOf(Color(v.glows[0]), Color(v.base), Color(v.glows.last())))
-                            )
-                            .then(if (on) Modifier.border(3.dp, Color.White, RoundedCornerShape(30.dp))
-                                else Modifier.border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(30.dp)))
-                            .clickable { onPick(i) }
-                            .padding(14.dp),
-                    ) {
-                        Column {
-                            Text(v.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.W800)
-                            Text(v.sub, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-                        }
-                        if (on) Text("✓", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.W800,
-                            modifier = Modifier.align(Alignment.BottomEnd))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Paints the vibe as a soft glowing wallpaper and sets it on home and lock (colors follow). */
-private fun applyVibe(context: android.content.Context, i: Int) {
-    val v = VIBES.getOrNull(i) ?: return
-    Thread {
-        runCatching {
-            val dm = context.resources.displayMetrics
-            val w = dm.widthPixels.coerceAtLeast(720)
-            val h = dm.heightPixels.coerceAtLeast(1280)
-            val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-            val c = android.graphics.Canvas(bmp)
-            c.drawColor(v.base.toInt())
-            val spots = listOf(0.2f to 0.18f, 0.85f to 0.42f, 0.45f to 0.92f)
-            v.glows.forEachIndexed { k, g ->
-                val (fx, fy) = spots[k % spots.size]
-                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                p.shader = android.graphics.RadialGradient(w * fx, h * fy, w * 0.75f,
-                    intArrayOf(g.toInt() and 0x00FFFFFF or 0xC0000000.toInt(), 0x00000000), null,
-                    android.graphics.Shader.TileMode.CLAMP)
-                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
-            }
-            android.app.WallpaperManager.getInstance(context).setBitmap(bmp, null, true,
-                android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK)
-        }
-    }.start()
 }

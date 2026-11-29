@@ -117,7 +117,8 @@ object DriftTiles {
     const val WEATHER = -5
     /** Not a tile: puts the search bar back at the bottom. */
     const val SEARCH = -9
-    val all = listOf(MUSIC to "Now playing", CLOCK to "Clock", WEATHER to "Weather", DATE to "Date & alarm", BATTERY to "Battery")
+    // (the weather badge is gone: add bitPrecip's "Now" widget instead)
+    val all = listOf(MUSIC to "Now playing", CLOCK to "Clock", DATE to "Date & alarm", BATTERY to "Battery")
     /** Default size (spanX to spanY). */
     fun span(id: Int): Pair<Int, Int> = when (id) { MUSIC -> 2 to 2; BATTERY -> 4 to 1; WEATHER -> 1 to 1; else -> 2 to 1 }
 }

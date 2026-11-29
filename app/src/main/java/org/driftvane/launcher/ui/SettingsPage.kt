@@ -183,8 +183,13 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                         }
                         item {
                             Group(title = "Home style") {
-                                model.homeStyles.forEachIndexed { i, (id, n) ->
-                                    CheckRow(if (id == model.devFavStyle) "$n · Dev's Fav" else n, styleHint(id), model.topStyle == id, model.accent) { model.applyHomeStyle(id) }
+                                // a live-ish preview of each style; tap one to switch
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    model.homeStyles.forEach { (id, n) ->
+                                        HomeStylePreviewCard(id, n, model.topStyle == id, id == model.devFavStyle,
+                                            Modifier.weight(1f).height(230.dp)) { if (model.topStyle != id) model.applyHomeStyle(id) }
+                                    }
                                 }
                                 ActionRow("Run setup again", model.accent) { model.restartSetup(); onClose() }
                             }
@@ -231,15 +236,10 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                         item {
                             Group(title = "Style") {
                                 listOf(
-                                    Triple(LibraryStyle.GLASS, "bitDroid 2", "Glass: search, category chips, suggested, A–Z"),
-                                    Triple(LibraryStyle.BENTO, "Bento", "Colorful category tiles; swipe up anywhere"),
-                                    Triple(LibraryStyle.FOLDERS, "Folders", "All / Categories tabs, folders, search at the bottom"),
-                                    Triple(LibraryStyle.SMART, "Smart categories", "Suggestions, recently added, auto-sorted groups"),
-                                    Triple(LibraryStyle.CARDS, "Category cards", "2×2 cards for each category"),
-                                    Triple(LibraryStyle.LIST, "A–Z list", "Every app in one list"),
-                                    Triple(LibraryStyle.DRAWER, "Swipe-up drawer", "No library page; swipe up anywhere"),
+                                    Triple(LibraryStyle.BENTO, "Bento", "Colorful category tiles; swipe up anywhere (default)"),
+                                    Triple(LibraryStyle.DRAWER, "Swipe-up drawer", "Every app A–Z; swipe up anywhere"),
                                 ).forEachIndexed { i, (id, n, h) ->
-                                    CheckRow(n, h, model.libraryStyle == id, model.accent, last = i == 6) { model.changeLibrary(id) }
+                                    CheckRow(n, h, model.libraryStyle == id, model.accent, last = i == 1) { model.changeLibrary(id) }
                                 }
                             }
                         }

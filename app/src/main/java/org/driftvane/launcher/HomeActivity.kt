@@ -1,5 +1,7 @@
 package org.driftvane.launcher
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import android.app.ActivityOptions
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
@@ -58,6 +60,11 @@ class HomeActivity : ComponentActivity(), HomeActions {
         model = LauncherModel(applicationContext, lifecycleScope)
         model.onWidgetRemoved = { id -> runCatching { widgetHost.deleteAppWidgetId(id) } }
         model.start()
+        // bitDroid: bitPrecip's "Now" weather widget takes the Bloom weather badge's place, once
+        lifecycleScope.launch {
+            androidx.compose.runtime.snapshotFlow { model.loaded }.first { it }
+            addNowWidgetOnce()
+        }
         setContent {
             HomeScreen(model, homePresses, resumes, this) { item, modifier -> WidgetView(item, modifier) }
         }
@@ -170,6 +177,27 @@ class HomeActivity : ComponentActivity(), HomeActions {
     }
 
     private var pendingInfo: AppWidgetProviderInfo? = null
+
+    /**
+     * Puts bitPrecip's "Now" widget on the first page of the Bloom home (where the old weather
+     * badge was). Done once, only if bitPrecip is installed and the widget can be added without
+     * asking (bitHome is a system app in bitDroid). Removing it later keeps it removed.
+     */
+    private fun addNowWidgetOnce() {
+        val prefs = getSharedPreferences("drift", MODE_PRIVATE)
+        if (prefs.getBoolean("now_widget_done", false)) return
+        if (model.topStyle != "bloom") return
+        val info = runCatching {
+            widgetManager.installedProviders.firstOrNull {
+                it.provider.packageName == "com.bitdroid.precip" && it.provider.className.endsWith("NowWidgetReceiver")
+            }
+        }.getOrNull() ?: return
+        prefs.edit().putBoolean("now_widget_done", true).apply()
+        val id = widgetHost.allocateAppWidgetId()
+        val ok = runCatching { widgetManager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null) }.getOrDefault(false)
+        if (!ok) { runCatching { widgetHost.deleteAppWidgetId(id) }; return }
+        model.addWidget(0, id, 1)
+    }
 
     private fun configureOrAdd(id: Int) {
         val info = widgetManager.getAppWidgetInfo(id) ?: pendingInfo
