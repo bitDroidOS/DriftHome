@@ -72,6 +72,22 @@ fun HomeStylePreview(id: String) {
                 Spacer(Modifier.weight(0.4f))
                 Box(Modifier.fillMaxWidth().height(20.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x8C12101E)))
             }
+            "pixel" -> {
+                Column(Modifier.fillMaxWidth().weight(0.7f).padding(start = 3.dp, top = 2.dp)) {
+                    Text("Wed, Dec 3  ☀ 41°", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.W600, maxLines = 1)
+                    Text("Sunny · H 45°", color = Color.White.copy(alpha = 0.8f), fontSize = 7.sp, maxLines = 1)
+                }
+                Spacer(Modifier.weight(0.8f))
+                repeat(2) { r ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        repeat(5) { c -> Box(Modifier.size(11.dp).clip(IconShape).background(Tones[(r + c) % Tones.size])) }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    repeat(5) { c -> Box(Modifier.size(11.dp).clip(IconShape).background(Tones[c % Tones.size])) }
+                }
+                Box(Modifier.fillMaxWidth().height(13.dp).clip(CircleShape).background(Color(0xF0222127)))
+            }
             "feed" -> {
                 Box(Modifier.fillMaxWidth().weight(1.2f).clip(RoundedCornerShape(12.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFFFF8A7A), Color(0xFF7B5CFF)))).padding(6.dp)) {

@@ -69,6 +69,7 @@ private enum class SPage(val title: String) {
 /** Full-screen Home settings with sub-pages that slide in, like a phone's own Settings. */
 @Composable
 fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
+    val ctxBio = androidx.compose.ui.platform.LocalContext.current
     var page by remember { mutableStateOf(SPage.ROOT) }
     BackHandler { if (page == SPage.ROOT) onClose() else page = SPage.ROOT }
     Box(
@@ -105,7 +106,9 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                             Group {
                                 NavRow("Gestures & feel", "Swipe down, haptics, lock layout", G.HAND, Color(0xFFFFB59C)) { page = SPage.GESTURES }
                                 NavRow("Look", "Accent color, glass", G.PALETTE, model.accent) { page = SPage.LOOK }
-                                NavRow("Hidden apps", "${model.hiddenApps.size} hidden", G.HIDE, Color(0xFFA6ADB2), last = true) { page = SPage.HIDDEN }
+                                NavRow("Hidden apps", "${model.hiddenApps.size} hidden" + if (Biometric.available(ctxBio)) " · \uD83D\uDD12" else "", G.HIDE, Color(0xFFA6ADB2), last = true) {
+                                    Biometric.prompt(ctxBio, "Hidden apps", "Unlock to see your hidden apps", onOk = { page = SPage.HIDDEN })
+                                }
                             }
                         }
                         item {
@@ -147,6 +150,17 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                         item {
                             Group(title = "Size") {
                                 Seg(listOf("S" to 1f, "M" to 1.1f, "L" to 1.18f, "XL" to 1.26f), model.iconScale, model.accent) { model.changeIconScale(it) }
+                            }
+                        }
+                        item {
+                            val packs = remember { org.driftvane.launcher.IconPacks.installed(ctxBio) }
+                            Group(title = "Icon pack") {
+                                CheckRow("None", "Each app's own icon", model.iconPack.isEmpty(), model.accent, last = packs.isEmpty()) { model.changeIconPack("") }
+                                packs.forEachIndexed { i, pack ->
+                                    CheckRow(pack.label, null, model.iconPack == pack.pkg, model.accent, last = i == packs.lastIndex) { model.changeIconPack(pack.pkg) }
+                                }
+                                if (packs.isEmpty()) Text("Install an icon pack from the Play Store to use it here.",
+                                    color = Color(0x99FFFFFF), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                             }
                         }
                         item {
@@ -214,7 +228,8 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                                 ToggleRow("Top of first page", model.showGlance, model.accent) { model.changeGlance(it) }
                                 ToggleRow("Panel behind apps", model.gridPanel, model.accent) { model.changeGridPanel(it) }
                                 ToggleRow("Page dots", model.showDots, model.accent) { model.changeDots(it) }
-                                ToggleRow("Search pill above the dock", model.searchPill, model.accent, last = true) { model.changeSearchPill(it) }
+                                ToggleRow("Search pill above the dock", model.searchPill, model.accent) { model.changeSearchPill(it) }
+                                ToggleRow("News feed (swipe right from page one)", model.newsFeed, model.accent, last = true) { model.changeNewsFeed(it) }
                             }
                         }
                     }
@@ -376,6 +391,7 @@ private fun styleHint(id: String) = when (id) {
     "morph" -> "Tiles and apps in one shape; hold anything to move it"
     "orbit" -> "Apps on a ring around the clock; spin it"
     "bloom" -> "Big Material You tiles in your wallpaper's colors, a giant clock"
+    "pixel" -> "The Pixel Launcher look: At a glance, app names, search under the dock, its own drawer"
     "stock" -> "Classic: a plain stock look with no Material You, round icons, white search bar"
     "frame" -> "Your wallpaper in a window with the clock"
     "split" -> "Swipeable cards on top, apps below"

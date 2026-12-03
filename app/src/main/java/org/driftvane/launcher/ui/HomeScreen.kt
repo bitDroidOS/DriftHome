@@ -160,6 +160,10 @@ fun HomeScreen(
     var launchOrigin by remember { mutableStateOf(Offset.Zero) }
     val screenH = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     var styleOpen by remember { mutableStateOf(false) }
+    // bitDroid News: one swipe right from page one. It follows your finger in, like Discover.
+    var newsOpen by remember { mutableStateOf(false) }
+    val newsReveal = remember { androidx.compose.animation.core.Animatable(0f) }
+    var newsDrag by remember { mutableFloatStateOf(0f) }
 
     // Swipe-up drawer: pulling down at the top of the list drags the drawer down; let go to close.
     var drawerPull by remember { mutableFloatStateOf(0f) }
@@ -200,10 +204,48 @@ fun HomeScreen(
         }
     }
 
+    val newsPull = remember(pager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                // swiping back left while the feed is half in: take it back out first
+                if (available.x < 0f && newsDrag > 0f) {
+                    val new = (newsDrag + available.x).coerceAtLeast(0f)
+                    val used = new - newsDrag
+                    newsDrag = new
+                    scope.launch { newsReveal.snapTo((newsDrag / screenW).coerceIn(0f, 1f)) }
+                    return Offset(used, 0f)
+                }
+                return Offset.Zero
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (model.newsFeed && !newsOpen && !drag.active && available.x > 0f && pager.currentPage == 0 &&
+                    source == NestedScrollSource.UserInput) {
+                    newsDrag += available.x
+                    scope.launch { newsReveal.snapTo((newsDrag / screenW).coerceIn(0f, 1f)) }
+                    return Offset(available.x, 0f)
+                }
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (newsDrag <= 0f) return Velocity.Zero
+                val open = newsDrag > screenW * 0.28f || available.x > 1400f
+                newsDrag = 0f
+                if (open) newsOpen = true
+                else newsReveal.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 500f))
+                return available
+            }
+        }
+    }
+    LaunchedEffect(model.newsRequest) { if (model.newsRequest > 0) newsOpen = true }
+    LaunchedEffect(newsOpen) {
+        if (newsOpen) newsReveal.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 380f))
+        else newsReveal.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f))
+    }
+
     fun closeAll() {
         searchOpen = false; menuKey = null; homeMenu = false; settingsOpen = false
         widgetPicker = false; openFolder = null; openCategory = null; drawerOpen = false; editMode = false
-        styleOpen = false
+        styleOpen = false; newsOpen = false
     }
 
     fun hoverAt(pos: Offset): Hover {
@@ -348,10 +390,11 @@ fun HomeScreen(
     LaunchedEffect(model.lockLayout) { if (model.lockLayout) editMode = false }
 
     val anyOverlay = searchOpen || menuKey != null || homeMenu || widgetPicker || openFolder != null ||
-        openCategory != null || drawerOpen || settingsOpen || styleOpen
+        openCategory != null || drawerOpen || settingsOpen || styleOpen || newsOpen
     BackHandler(anyOverlay || editMode) {
         when {
             settingsOpen -> settingsOpen = false
+            newsOpen -> newsOpen = false
             styleOpen -> styleOpen = false
             widgetPicker -> widgetPicker = false
             menuKey != null -> menuKey = null
@@ -364,7 +407,7 @@ fun HomeScreen(
         }
     }
 
-    val blur by animateDpAsState(if (anyOverlay && !drag.active && !settingsOpen && !styleOpen) 26.dp else 0.dp, tween(240), label = "blur")
+    val blur by animateDpAsState(if (anyOverlay && !drag.active && !settingsOpen && !styleOpen && !newsOpen) 26.dp else 0.dp, tween(240), label = "blur")
     val pull = with(density) { 90.dp.toPx() }
     val onLibrary = pager.currentPage >= model.pages.size
 
@@ -441,7 +484,7 @@ fun HomeScreen(
                     state = pager,
                     userScrollEnabled = !drag.active,
                     beyondViewportPageCount = 2,
-                    modifier = Modifier.fillMaxSize().onSizeChanged { sz -> pagerH = sz.height },
+                    modifier = Modifier.fillMaxSize().onSizeChanged { sz -> pagerH = sz.height }.nestedScroll(newsPull),
                 ) { page ->
                     if (page < model.pages.size) {
                         val pageTopLeft = remember { arrayOf(Offset.Zero) }
@@ -504,9 +547,10 @@ fun HomeScreen(
                 ) {
                 // slim strip: page dots (or the Search pill if turned on); edit buttons float above it
                 val morphBar = isMorphLike(model.topStyle) && model.searchPill
-                Box(Modifier.fillMaxWidth().height(if (morphBar) 62.dp else if (model.searchPill) 48.dp else 16.dp), contentAlignment = Alignment.Center) {
+                val pixel = model.topStyle == "pixel"
+                Box(Modifier.fillMaxWidth().height(if (pixel) (if (editMode) 48.dp else 14.dp) else if (morphBar) 62.dp else if (model.searchPill) 48.dp else 16.dp), contentAlignment = Alignment.Center) {
                     androidx.compose.animation.AnimatedVisibility(
-                        (model.showDots || morphBar) && !editMode, enter = fadeIn(), exit = fadeOut(),
+                        (model.showDots || morphBar) && !editMode && !pixel, enter = fadeIn(), exit = fadeOut(),
                     ) {
                         if (morphBar) {
                             MorphSearchBar(model, pageCount, pager.currentPage, pager.isScrollInProgress) { searchOpen = true }
@@ -535,7 +579,10 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (model.showDock) Dock(model, editMode, drag, handler)
+                if (pixel) {
+                    if (model.showDock) Dock(model, editMode, drag, handler, navPad = false)
+                    PixelSearchBar(model, Modifier.navigationBarsPadding().padding(bottom = 12.dp)) { searchOpen = true }
+                } else if (model.showDock) Dock(model, editMode, drag, handler)
                 else Spacer(Modifier.navigationBarsPadding().height(12.dp))
                 }
             }
@@ -598,6 +645,13 @@ fun HomeScreen(
                     .statusBarsPadding()
                     .nestedScroll(drawerScroll)
             ) { AppDrawer(model, handler, onClose = { drawerOpen = false }, onOpenCategory = { openCategory = it }) { searchOpen = true } }
+        }
+        if (newsOpen || newsReveal.value > 0.001f) {
+            Box(
+                Modifier.fillMaxSize()
+                    .offset { IntOffset(((newsReveal.value - 1f) * screenW).toInt(), 0) }
+                    .graphicsLayer { alpha = 0.5f + 0.5f * newsReveal.value }
+            ) { NewsFeed(model) { newsOpen = false } }
         }
         // search sits above the App Library, so searching from the drawer opens on top of it
         Overlay(searchOpen) { SearchOverlay(model, actions::launch) { searchOpen = false } }
@@ -765,7 +819,7 @@ private fun PageDots(count: Int, current: Int, accent: Color) {
 }
 
 @Composable
-private fun Dock(model: LauncherModel, editMode: Boolean, drag: DragState, handler: ItemHandler) {
+private fun Dock(model: LauncherModel, editMode: Boolean, drag: DragState, handler: ItemHandler, navPad: Boolean = true) {
     val dk = drag.key
     val base = model.dock.filter { it != dk }
     val h = drag.hover
@@ -777,7 +831,8 @@ private fun Dock(model: LauncherModel, editMode: Boolean, drag: DragState, handl
     }
     val size = 58f * model.iconScale
     Row(
-        Modifier.navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 10.dp)
+        Modifier.then(if (navPad) Modifier.navigationBarsPadding() else Modifier)
+            .padding(horizontal = 14.dp).padding(bottom = if (navPad) 10.dp else 2.dp)
             .fillMaxWidth()
             .onGloballyPositioned { drag.dockBounds = it.boundsInRoot() }
             .then(dockModifier(model))

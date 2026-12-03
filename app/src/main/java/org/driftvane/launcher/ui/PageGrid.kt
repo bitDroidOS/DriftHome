@@ -131,6 +131,7 @@ fun HomePage(
                     "bold" -> BoldClock(model, Modifier.align(Alignment.TopStart))
                     "dashboard" -> DashboardTop(model)
                     "stock" -> StockTop(model)
+                    "pixel" -> PixelTop(model) { model.newsRequest++ }
                     "frame" -> FrameTop(model) { model.frameHole = it }
                     "split" -> SplitTop(model)
                     else -> StackTop(model)

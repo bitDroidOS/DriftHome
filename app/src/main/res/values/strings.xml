@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">bitHome</string>
     <string name="bloom_live_name">Living Bloom</string>
+    <string name="vee_live_name">Vee (day &amp; night)</string>
+    <string name="vee_live_desc">bitDroid\'s mascot, changing with the time of day</string>
     <string name="bloom_live_desc">bitDroid Midnight Clover, alive: clovers drift, petals open when you unlock, and it breathes while charging</string>
     <string name="flow_twilight">Twilight Flow</string>
     <string name="flow_ember">Ember Flow</string>

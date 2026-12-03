@@ -379,6 +379,10 @@ fun AppDrawer(
         GlassDrawer(model, handler, onClose, onSearch)
         return
     }
+    if (model.topStyle == "pixel") {
+        PixelDrawer(model, handler, onClose, onSearch)
+        return
+    }
     if (model.libraryStyle == LibraryStyle.BENTO) {
         // bitDroid Bloom 2: Categories / A–Z / Recent under the Material You slider tab bar
         var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }

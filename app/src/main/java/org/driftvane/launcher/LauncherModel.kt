@@ -224,6 +224,14 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         private set
     var dockStyle by mutableStateOf(prefs.getString("dock_style", "line")!!)
         private set
+    /** Third-party icon pack package (empty = none, use each app's own icon). */
+    var iconPack by mutableStateOf(prefs.getString("icon_pack", "")!!)
+        private set
+    fun changeIconPack(pkg: String) {
+        if (pkg == iconPack) return
+        iconPack = pkg; prefs.edit().putString("icon_pack", pkg).apply()
+        if (loaded) reload()
+    }
     var haptics by mutableStateOf(prefs.getBoolean("haptics", true))
         private set
     var lockLayout by mutableStateOf(prefs.getBoolean("lock_layout", false))
@@ -250,7 +258,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     private val glanceRows: Int
         get() = when (topStyle) {
             "split", "stack" -> 2
-            "stock" -> 1
+            "stock", "pixel" -> 1
             "columns", "morph", "orbit", "bloom" -> 0
             else -> 3
         }
@@ -267,7 +275,14 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         private set
 
     /** Home styles offered in setup (id to name). */
-    val homeStyles = listOf("bloom" to "Bloom", "bitdroid2" to "bitDroid 2", "feed" to "Feed")
+    val homeStyles = listOf("bloom" to "Bloom", "pixel" to "Pixel", "bitdroid2" to "bitDroid 2", "feed" to "Feed")
+
+    /** News feed one swipe to the right of the first page (any home style). */
+    var newsFeed by mutableStateOf(prefs.getBoolean("news_feed", true))
+        private set
+    fun changeNewsFeed(v: Boolean) { newsFeed = v; prefs.edit().putBoolean("news_feed", v).apply() }
+    /** Bumped to open the News feed from inside a page (Pixel's At a glance date). */
+    var newsRequest by mutableStateOf(0)
 
     /** The style Alex recommends (shown first in setup with a "Dev's Fav" tag). */
     val devFavStyle = "bloom"
@@ -280,6 +295,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     /** Apply a home style and the look that goes with it (users can still tweak it after). */
     fun applyHomeStyle(style: String, shape: String? = null) {
         if (style == "bitdroid2") { applyBitDroid2(); return }
+        if (style == "pixel") { applyPixel(); return }
         if (org.driftvane.launcher.ui.isMorphLike(style)) { applyMorphLike(style, "bitdroid"); return }
         prefs.edit().putString("top_style", style).putBoolean("glance", true)
             .putString("icon_shape", "bitdroid").putString("icon_theme", IconTheme.ORIGINAL)
@@ -297,6 +313,29 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         libraryStyle = LibraryStyle.BENTO
         columns = 4
         iconTheme = IconTheme.ORIGINAL
+        reload()
+        reflowAll()
+    }
+
+    /** Pixel: the Pixel Launcher look. App names, 5 columns, search bar under the dock, Pixel drawer. */
+    private fun applyPixel() {
+        prefs.edit().putString("top_style", "pixel").putBoolean("glance", true)
+            .putString("icon_shape", "bitdroid").putString("icon_theme", IconTheme.ORIGINAL)
+            .putString("dock_style", "clear").putBoolean("labels", true).putBoolean("grid_panel", false)
+            .putBoolean("search_pill", false).putInt("columns", 5).putFloat("icon_scale", 1.0f)
+            .putString("library", LibraryStyle.DRAWER).apply()
+        topStyle = "pixel"
+        showGlance = true
+        iconShape = "bitdroid"
+        dockStyle = "clear"
+        showLabels = true
+        gridPanel = false
+        searchPill = false
+        iconScale = 1.0f
+        libraryStyle = LibraryStyle.DRAWER
+        columns = 5
+        iconTheme = IconTheme.ORIGINAL
+        for (i in pages.indices) pages[i] = pages[i].copy(widgets = pages[i].widgets.filter { it.id >= 0 })
         reload()
         reflowAll()
     }
@@ -577,7 +616,9 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     }
 
     private fun entryFor(info: LauncherActivityInfo, size: Int): AppEntry {
-        val d = info.getIcon(context.resources.displayMetrics.densityDpi)
+        val packed = if (iconPack.isNotEmpty())
+            org.driftvane.launcher.IconPacks.iconFor(context, iconPack, info.componentName) else null
+        val d = packed ?: info.getIcon(context.resources.displayMetrics.densityDpi)
         return AppEntry(
             key = info.componentName.flattenToString(),
             label = info.label.toString(),

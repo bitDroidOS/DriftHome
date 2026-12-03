@@ -48,6 +48,17 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- bitDroid: Vee day/night live wallpaper -->
+        <service
+            android:name=".VeeWallpaper"
+            android:exported="true"
+            android:label="@string/vee_live_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/vee_wallpaper" />
+        </service>
         <!-- bitDroid: the living Bloom wallpaper -->
         <service
             android:name=".BloomLiveWallpaper"
