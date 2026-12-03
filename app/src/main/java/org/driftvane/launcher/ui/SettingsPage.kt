@@ -74,7 +74,7 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
     BackHandler { if (page == SPage.ROOT) onClose() else page = SPage.ROOT }
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xF2100E16), Color(0xF7070609))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF120F18), Color(0xFF09080C))))
             .swallowTaps()
     ) {
         AnimatedContent(
@@ -382,6 +382,11 @@ fun dockModifier(model: LauncherModel): Modifier = when (model.dockStyle) {
             androidx.compose.ui.geometry.Offset(size.width - 24f, 0f), 2f)
     }
     "solid" -> Modifier.clip(RoundedCornerShape(32.dp)).background(Color(0xE6141218))
+    // floating rounded pill, inset from the edges (Pixel-style dock)
+    "float" -> Modifier.padding(horizontal = 18.dp)
+        .clip(RoundedCornerShape(40.dp))
+        .background(Color(0xE61A1822))
+        .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(40.dp))
     // solid tonal pill in the accent
     "tonal" -> Modifier.clip(RoundedCornerShape(34.dp)).background(Tonal.strong(model.accent))
     else -> Modifier.glass(32.dp, model.glassStrength * 0.85f)
@@ -401,7 +406,7 @@ private fun styleHint(id: String) = when (id) {
     else -> BitHomeStyles.hint(id)
 }
 
-private fun dockName(id: String) = when (id) { "clear" -> "Clear"; "solid" -> "Solid"; "line" -> "Line"; "tonal" -> "Tonal"; else -> "Tinted card" }
+private fun dockName(id: String) = when (id) { "clear" -> "Clear"; "solid" -> "Solid"; "float" -> "Floating pill"; "line" -> "Line"; "tonal" -> "Tonal"; else -> "Tinted card" }
 private fun libraryName(id: String) = when (id) {
     LibraryStyle.FOLDERS -> "Folders"; LibraryStyle.CARDS -> "Category cards"; LibraryStyle.LIST -> "A–Z list"; LibraryStyle.DRAWER -> "Swipe-up drawer"; LibraryStyle.BENTO -> "Bento"; LibraryStyle.GLASS -> "bitDroid 2"; else -> "Smart categories"
 }
@@ -422,7 +427,8 @@ private fun Group(title: String? = null, content: @Composable () -> Unit) {
             Text(title.uppercase(), color = Color(0x99FFFFFF), fontSize = 12.sp, fontWeight = FontWeight.W700, letterSpacing = 1.2.sp,
                 modifier = Modifier.padding(start = 18.dp, bottom = 8.dp))
         }
-        Column(Modifier.fillMaxWidth().glass(24.dp, 0.75f)) { content() }
+        // flat solid card (not glass) — cleaner, matches the card-list look
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color(0xFF1C1B22))) { content() }
     }
 }
 

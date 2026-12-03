@@ -321,13 +321,13 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     private fun applyPixel() {
         prefs.edit().putString("top_style", "pixel").putBoolean("glance", true)
             .putString("icon_shape", "bitdroid").putString("icon_theme", IconTheme.ORIGINAL)
-            .putString("dock_style", "clear").putBoolean("labels", true).putBoolean("grid_panel", false)
+            .putString("dock_style", "float").putBoolean("labels", true).putBoolean("grid_panel", false)
             .putBoolean("search_pill", false).putInt("columns", 5).putFloat("icon_scale", 1.0f)
             .putString("library", LibraryStyle.DRAWER).apply()
         topStyle = "pixel"
         showGlance = true
         iconShape = "bitdroid"
-        dockStyle = "clear"
+        dockStyle = "float"
         showLabels = true
         gridPanel = false
         searchPill = false

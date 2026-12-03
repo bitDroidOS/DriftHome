@@ -1,5 +1,7 @@
 package org.driftvane.launcher.ui
 
+import org.driftvane.launcher.R
+
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
@@ -95,9 +97,13 @@ fun SetupFlow(model: LauncherModel) {
     var homeStyle by remember { mutableStateOf(sp.getString("style", null) ?: model.devFavStyle) }
     LaunchedEffect(step, homeStyle) { sp.edit().putInt("step", step).putString("style", homeStyle).apply() }
     var shape by remember { mutableStateOf(model.iconShape.takeIf { it != "rounded" } ?: "squircle") }
-    val last = 2
+    val last = 3
     BackHandler(enabled = step > 0) { step-- }
     val accent = model.accent
+
+    // wallpaper choice: coded Vee (default) or the AI art Vee
+    var wallpaperPick by remember { mutableStateOf(sp.getString("wp", "coded")!!) }
+    LaunchedEffect(wallpaperPick) { sp.edit().putString("wp", wallpaperPick).apply() }
 
     // slow drifting color behind everything
     val drift = rememberInfiniteTransition(label = "bg")
@@ -150,6 +156,16 @@ fun SetupFlow(model: LauncherModel) {
                                 }
                             }
                         }
+                        2 -> {
+                            Title("Pick your wallpaper", "Vee, the ${romName()} mascot. Change it any time in Wallpaper & style.")
+                            Spacer(Modifier.height(22.dp))
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                WallpaperCard("Vee", "Illustrated", R.drawable.vee_night, wallpaperPick == "coded",
+                                    Modifier.weight(1f).fillMaxHeight()) { wallpaperPick = "coded" }
+                                WallpaperCard("Vee", "Art", R.drawable.vee_ai, wallpaperPick == "ai",
+                                    Modifier.weight(1f).fillMaxHeight()) { wallpaperPick = "ai" }
+                            }
+                        }
                         else -> {
                             Title("Make it yours", "Here's where everything lives.")
                             Spacer(Modifier.height(18.dp))
@@ -200,6 +216,7 @@ fun SetupFlow(model: LauncherModel) {
                 Spacer(Modifier.weight(1f))
                 OutlinePill(if (step == 0) "Let's go" else if (step == last) "Done" else "Next", filled = step == last) {
                     if (step < last) step++ else {
+                        if (wallpaperPick == "ai") applySetupWallpaper(context, R.drawable.vee_ai)
                         sp.edit().clear().apply()
                         model.finishSetup(homeStyle, shape)
                     }
@@ -512,5 +529,64 @@ private fun ClassicPreview() {
             topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.68f),
             size = androidx.compose.ui.geometry.Size(size.width * 0.76f, size.height * 0.16f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height * 0.08f))
+    }
+}
+
+/** A wallpaper choice card in setup: a preview image with a name and a selected ring. */
+@androidx.compose.runtime.Composable
+private fun WallpaperCard(
+    name: String, tag: String, resId: Int, selected: Boolean,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, onClick: () -> Unit,
+) {
+    val ring by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, label = "wp")
+    androidx.compose.foundation.layout.Box(
+        modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+            .border(
+                (2 + 2 * ring).dp,
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f + 0.75f * ring),
+                androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            )
+            .clickable(onClick = onClick),
+    ) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(resId), null,
+            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        )
+        androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomStart)
+                .fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xDD000000))
+                    )
+                )
+                .padding(12.dp),
+        ) {
+            androidx.compose.material3.Text(name, color = androidx.compose.ui.graphics.Color.White,
+                fontSize = 17.sp, fontWeight = FontWeight.W800)
+            androidx.compose.material3.Text(tag, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
+                fontSize = 12.sp, fontWeight = FontWeight.W600)
+        }
+        if (selected) androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(10.dp)
+                .size(26.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(androidx.compose.ui.graphics.Color.White),
+            contentAlignment = androidx.compose.ui.Alignment.Center,
+        ) {
+            androidx.compose.material3.Text("✓", color = androidx.compose.ui.graphics.Color.Black,
+                fontSize = 16.sp, fontWeight = FontWeight.W900)
+        }
+    }
+}
+
+/** Set the given drawable as the home + lock wallpaper. */
+private fun applySetupWallpaper(ctx: android.content.Context, resId: Int) {
+    runCatching {
+        val wm = android.app.WallpaperManager.getInstance(ctx)
+        val bmp = android.graphics.BitmapFactory.decodeResource(ctx.resources, resId) ?: return
+        wm.setBitmap(bmp, null, true,
+            android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK)
     }
 }
