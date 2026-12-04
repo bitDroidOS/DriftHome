@@ -7,6 +7,21 @@ import android.net.Uri
 import android.util.LruCache
 import android.util.Xml
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -324,15 +339,19 @@ private fun ago(t: Long): String {
 
 // ----------------------------------------------------------------------------------------- UI
 
-private val NewsBg = Color(0xFF0F0E14)
-private val Card = Color(0xFF1B1A22)
-private val Dim = Color(0xFFA9A4B6)
+/*
+ * The News page in bitDroid Bloom: everything in your wallpaper's Material You tones, stories as
+ * big solid tonal tiles that pop in one after another and squish when pressed, a slowly turning
+ * cookie with today's date. Swipe left (it follows your finger) or tap Home to go back.
+ */
 
 @Composable
 fun NewsFeed(model: LauncherModel, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val tones = bloomTones()
+    val base = remember { Color(runCatching { ctx.getColor(android.R.color.system_neutral1_900) }.getOrDefault(0xFF141218.toInt())) }
     val sources = remember { mutableStateListOf<NewsSource>().apply { addAll(NewsStore.load(ctx)) } }
     var items by remember { mutableStateOf(NewsStore.cache) }
     var loading by remember { mutableStateOf(false) }
@@ -355,58 +374,95 @@ fun NewsFeed(model: LauncherModel, onClose: () -> Unit) {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
     val shown = remember(items, filter) { if (filter == null) items else items.filter { it.source == filter } }
-    val closeAt = with(density) { 110.dp.toPx() }
+
+    // swipe back home: the page follows your finger; a short drag (56dp) or a quick flick closes it
+    val swipe = remember { Animatable(0f) }
+    val closeAt = with(density) { 56.dp.toPx() }
+    val flickAt = with(density) { 700.dp.toPx() }
+    val drag = rememberDraggableState { d ->
+        val next = swipe.value + if (d > 0f && swipe.value >= 0f) d * 0.12f else d
+        scope.launch { swipe.snapTo(next.coerceAtMost(with(density) { 24.dp.toPx() })) }
+    }
+    val spin by rememberInfiniteTransition(label = "newsCookie")
+        .animateFloat(0f, 360f, infiniteRepeatable(tween(24000, easing = LinearEasing)), label = "spin")
 
     Box(
-        Modifier.fillMaxSize().background(NewsBg)
-            .pointerInput(Unit) {
-                // swipe left anywhere to go back home
-                var dx = 0f
-                detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx < -closeAt) onClose() }) { _, d -> dx += d }
-            }
+        Modifier.fillMaxSize()
+            .graphicsLayer { translationX = swipe.value }
+            .background(Brush.verticalGradient(0f to tones.p.copy(alpha = 0.55f).compositeOver(base), 0.45f to base))
+            .draggable(
+                drag, Orientation.Horizontal,
+                onDragStopped = { v ->
+                    if (swipe.value < -closeAt || v < -flickAt) onClose()
+                    else swipe.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = 500f))
+                },
+            )
     ) {
         LazyColumn(
             Modifier.fillMaxSize().statusBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "head") {
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("News", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.W800)
-                        Text(SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date()), color = Dim, fontSize = 14.sp)
-                    }
-                    SmallPill(if (loading) "Loading…" else "Refresh", Color(0xFF2A2833)) { refresh(true) }
+            item(key = "top") {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BloomPill("‹  Home", tones.s, tones.onS) { onClose() }
+                    Spacer(Modifier.weight(1f))
+                    BloomPill(if (loading) "Loading…" else "Refresh", tones.s, tones.onS) { refresh(true) }
                     Spacer(Modifier.width(8.dp))
-                    SmallPill("Sources", model.accent.copy(alpha = 0.9f)) { editing = true }
+                    BloomPill("Sources", tones.accent, tones.p) { editing = true }
+                }
+            }
+            item(key = "head") {
+                Box(Modifier.fillMaxWidth().height(150.dp)) {
+                    Column(Modifier.align(Alignment.CenterStart)) {
+                        Text("News", color = tones.onP, fontSize = 56.sp, fontWeight = FontWeight.W800, lineHeight = 58.sp)
+                        Text(SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date()),
+                            color = tones.onP.copy(alpha = 0.75f), fontSize = 16.sp, fontWeight = FontWeight.W600)
+                    }
+                    Box(Modifier.align(Alignment.CenterEnd).size(112.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = spin }.clip(CookieShape()).background(tones.accent))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(SimpleDateFormat("d", Locale.getDefault()).format(Date()), color = tones.p,
+                                fontSize = 38.sp, fontWeight = FontWeight.W800, lineHeight = 38.sp)
+                            Text(SimpleDateFormat("MMM", Locale.getDefault()).format(Date()).uppercase(), color = tones.p,
+                                fontSize = 12.sp, fontWeight = FontWeight.W700, letterSpacing = 2.sp)
+                        }
+                    }
                 }
             }
             item(key = "chips") {
                 val names = sources.filter { it.on }.map { it.name }.distinct()
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Chip("For you", filter == null, model.accent) { filter = null } }
-                    items(names) { n -> Chip(n, filter == n, model.accent) { filter = if (filter == n) null else n } }
+                    item { Chip("For you", filter == null, tones) { filter = null } }
+                    items(names) { n -> Chip(n, filter == n, tones) { filter = if (filter == n) null else n } }
                 }
             }
             if (shown.isEmpty()) {
                 item(key = "empty") {
-                    Column(Modifier.fillMaxWidth().padding(top = 80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 30.dp).clip(RoundedCornerShape(30.dp)).background(tones.s).padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Text(if (loading) "Getting your news…" else "Nothing here yet",
-                            color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.W700)
+                            color = tones.onS, fontSize = 20.sp, fontWeight = FontWeight.W800)
                         Spacer(Modifier.height(6.dp))
-                        Text(if (loading) "" else "Check your connection, or add sources you like.", color = Dim, fontSize = 14.sp)
-                        if (!loading) { Spacer(Modifier.height(16.dp)); SmallPill("Add sources", model.accent) { editing = true } }
+                        Text(if (loading) "" else "Check your connection, or add sources you like.",
+                            color = tones.onS.copy(alpha = 0.75f), fontSize = 14.sp)
+                        if (!loading) { Spacer(Modifier.height(16.dp)); BloomPill("Add sources", tones.accent, tones.p) { editing = true } }
                     }
                 }
             }
             itemsIndexed(shown, key = { _, it -> it.link }) { i, it ->
-                if (i == 0 && it.image != null) HeroCard(it) { open(it.link) } else RowCard(it) { open(it.link) }
+                PopIn(i) {
+                    if (i == 0 && it.image != null) HeroCard(it, tones) { open(it.link) }
+                    else RowCard(it, i, tones) { open(it.link) }
+                }
             }
         }
         AnimatedVisibility(
             editing, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 },
         ) {
-            SourcesSheet(model, sources, onDone = {
+            SourcesSheet(sources, tones, base, onDone = {
                 NewsStore.save(ctx, sources.toList())
                 editing = false
                 filter = null
@@ -416,112 +472,139 @@ fun NewsFeed(model: LauncherModel, onClose: () -> Unit) {
     }
 }
 
+/** Bloom tiles pop in one after another, like the home screen's. */
 @Composable
-private fun HeroCard(it: NewsItem, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().aspectRatio(1.15f).clip(RoundedCornerShape(30.dp)).clickable(onClick = onClick)) {
+private fun PopIn(index: Int, content: @Composable () -> Unit) {
+    val e = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { delay(45L * index.coerceAtMost(8)); e.animateTo(1f, spring(0.6f, 380f)) }
+    Box(Modifier.graphicsLayer {
+        val v = e.value
+        scaleX = 0.9f + 0.1f * v; scaleY = 0.9f + 0.1f * v; alpha = v.coerceIn(0f, 1f)
+    }) { content() }
+}
+
+/** Squish when pressed, like Bloom tiles. */
+@Composable
+private fun Modifier.squish(onClick: () -> Unit): Modifier {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val sq by animateFloatAsState(if (pressed) 0.96f else 1f, spring(0.45f, 600f), label = "sq")
+    return this.graphicsLayer { scaleX = sq; scaleY = sq }.clickable(src, indication = null, onClick = onClick)
+}
+
+@Composable
+private fun HeroCard(it: NewsItem, tones: BloomTones, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().aspectRatio(1.1f).squish(onClick).clip(RoundedCornerShape(34.dp)).background(tones.p)) {
         NetImage(it.image, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xF2000000))))
-        Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-            Text("${it.source}  ·  ${ago(it.time)}", color = Color(0xE6FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.W600)
-            Spacer(Modifier.height(6.dp))
-            Text(it.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.W800, lineHeight = 27.sp,
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to tones.p.copy(alpha = 0.96f))))
+        Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+            Text(it.source, color = tones.p, fontSize = 12.5.sp, fontWeight = FontWeight.W800, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(tones.accent).padding(horizontal = 12.dp, vertical = 5.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(it.title, color = tones.onP, fontSize = 23.sp, fontWeight = FontWeight.W800, lineHeight = 28.sp,
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(ago(it.time), color = tones.onP.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.W600,
+                modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
 
+/** A solid tonal tile; the colors take turns (primary, secondary, tertiary) like Bloom's home. */
 @Composable
-private fun RowCard(it: NewsItem, onClick: () -> Unit) {
+private fun RowCard(it: NewsItem, index: Int, tones: BloomTones, onClick: () -> Unit) {
+    val (bg, fg) = when (index % 3) { 0 -> tones.s to tones.onS; 1 -> tones.t to tones.onT; else -> tones.p to tones.onP }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Card).clickable(onClick = onClick).padding(14.dp),
+        Modifier.fillMaxWidth().squish(onClick).clip(RoundedCornerShape(28.dp)).background(bg).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("${it.source}  ·  ${ago(it.time)}", color = Dim, fontSize = 12.sp, fontWeight = FontWeight.W600, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            Text(it.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.W700, lineHeight = 20.sp,
+            Text("${it.source}  ·  ${ago(it.time)}", color = fg.copy(alpha = 0.75f), fontSize = 12.sp,
+                fontWeight = FontWeight.W700, maxLines = 1)
+            Spacer(Modifier.height(5.dp))
+            Text(it.title, color = fg, fontSize = 17.sp, fontWeight = FontWeight.W800, lineHeight = 21.sp,
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (it.summary.isNotEmpty() && it.image == null) {
                 Spacer(Modifier.height(4.dp))
-                Text(it.summary, color = Dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(it.summary, color = fg.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         if (it.image != null) {
             Spacer(Modifier.width(12.dp))
-            NetImage(it.image, Modifier.size(88.dp).clip(RoundedCornerShape(18.dp)))
+            NetImage(it.image, Modifier.size(92.dp).clip(RoundedCornerShape(24.dp)))
         }
     }
 }
 
 @Composable
-private fun SmallPill(text: String, color: Color, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(color).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp)) {
-        Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.W700)
+private fun BloomPill(text: String, bg: Color, fg: Color, onClick: () -> Unit) {
+    Box(Modifier.squish(onClick).clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(text, color = fg, fontSize = 14.sp, fontWeight = FontWeight.W800)
     }
 }
 
 @Composable
-private fun Chip(text: String, on: Boolean, accent: Color, onClick: () -> Unit) {
+private fun Chip(text: String, on: Boolean, tones: BloomTones, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(50))
-            .background(if (on) accent else Color(0xFF1E1D25))
-            .border(1.dp, if (on) accent else Color(0x33FFFFFF), RoundedCornerShape(50))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp)
-    ) { Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.W600, maxLines = 1) }
+            .background(if (on) tones.accent else tones.s)
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp)
+    ) { Text(text, color = if (on) tones.p else tones.onS, fontSize = 13.5.sp, fontWeight = FontWeight.W700, maxLines = 1) }
 }
 
 /** Pick what the feed shows: switch sources on and off, add topics, or paste any site. */
 @Composable
-private fun SourcesSheet(model: LauncherModel, sources: MutableList<NewsSource>, onDone: () -> Unit) {
+private fun SourcesSheet(sources: MutableList<NewsSource>, tones: BloomTones, base: Color, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     Box(
-        Modifier.fillMaxSize().background(Color(0xCC000000))
+        Modifier.fillMaxSize().background(Color(0x99000000))
             .clickable(remember { MutableInteractionSource() }, indication = null) { }
     ) {
         LazyColumn(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                .padding(top = 40.dp).clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(Color(0xFF16151C)),
+                .padding(top = 40.dp).clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)).background(base),
             contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Your sources", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.W800, modifier = Modifier.weight(1f))
-                    SmallPill("Done", model.accent) { onDone() }
+                    Text("Your sources", color = tones.onP, fontSize = 28.sp, fontWeight = FontWeight.W800, modifier = Modifier.weight(1f))
+                    BloomPill("Done", tones.accent, tones.p) { onDone() }
                 }
             }
             items(sources.toList(), key = { "s" + it.url }) { s ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(tones.s).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(s.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.W700, maxLines = 1)
-                        Text(s.url.removePrefix("https://").removePrefix("www."), color = Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.name, color = tones.onS, fontSize = 15.sp, fontWeight = FontWeight.W800, maxLines = 1)
+                        Text(s.url.removePrefix("https://").removePrefix("www."), color = tones.onS.copy(alpha = 0.7f),
+                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // on / off switch
                     Box(
-                        Modifier.width(48.dp).height(28.dp).clip(RoundedCornerShape(50))
-                            .background(if (s.on) model.accent else Color(0xFF3A3843))
+                        Modifier.width(52.dp).height(30.dp).clip(RoundedCornerShape(50))
+                            .background(if (s.on) tones.accent else tones.onS.copy(alpha = 0.25f))
                             .clickable { val i = sources.indexOf(s); if (i >= 0) sources[i] = s.copy(on = !s.on) }
-                            .padding(3.dp),
+                            .padding(4.dp),
                         contentAlignment = if (s.on) Alignment.CenterEnd else Alignment.CenterStart,
-                    ) { Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White)) }
+                    ) { Box(Modifier.size(22.dp).clip(CircleShape).background(if (s.on) tones.p else tones.onS)) }
                     Spacer(Modifier.width(10.dp))
-                    Text("✕", color = Dim, fontSize = 18.sp, modifier = Modifier.clip(CircleShape).clickable { sources.remove(s) }.padding(6.dp))
+                    Text("✕", color = tones.onS.copy(alpha = 0.7f), fontSize = 18.sp,
+                        modifier = Modifier.clip(CircleShape).clickable { sources.remove(s) }.padding(6.dp))
                 }
             }
             item {
                 Spacer(Modifier.height(8.dp))
-                Text("Add topics", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.W800)
+                Text("Add topics", color = tones.onP, fontSize = 18.sp, fontWeight = FontWeight.W800)
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(NewsStore.packs) { (name, list) ->
                         val have = list.all { p -> sources.any { it.url == p.url } }
-                        Chip(if (have) "✓ $name" else "+ $name", have, model.accent) {
+                        Chip(if (have) "✓ $name" else "+ $name", have, tones) {
                             if (!have) list.forEach { p -> if (sources.none { it.url == p.url }) sources.add(p) }
                         }
                     }
@@ -529,22 +612,21 @@ private fun SourcesSheet(model: LauncherModel, sources: MutableList<NewsSource>,
             }
             item {
                 Spacer(Modifier.height(8.dp))
-                Text("Add any site", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.W800)
-                Text("Paste a website or its RSS feed address", color = Dim, fontSize = 13.sp)
+                Text("Add any site", color = tones.onP, fontSize = 18.sp, fontWeight = FontWeight.W800)
+                Text("Paste a website or its RSS feed address", color = tones.onP.copy(alpha = 0.7f), fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Card)
-                            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 13.dp)
+                        Modifier.weight(1f).clip(RoundedCornerShape(50)).background(tones.s).padding(horizontal = 18.dp, vertical = 14.dp)
                     ) {
-                        if (input.isEmpty()) Text("e.g. androidcentral.com", color = Dim, fontSize = 15.sp)
+                        if (input.isEmpty()) Text("e.g. androidcentral.com", color = tones.onS.copy(alpha = 0.6f), fontSize = 15.sp)
                         BasicTextField(input, { input = it }, singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-                            cursorBrush = SolidColor(model.accent), modifier = Modifier.fillMaxWidth())
+                            textStyle = TextStyle(color = tones.onS, fontSize = 15.sp),
+                            cursorBrush = SolidColor(tones.accent), modifier = Modifier.fillMaxWidth())
                     }
                     Spacer(Modifier.width(8.dp))
-                    SmallPill(if (busy) "…" else "Add", model.accent) {
-                        if (busy || input.isBlank()) return@SmallPill
+                    BloomPill(if (busy) "…" else "Add", tones.accent, tones.p) {
+                        if (busy || input.isBlank()) return@BloomPill
                         busy = true; status = "Looking for a feed…"
                         scope.launch {
                             val found = NewsStore.discover(input)
@@ -555,7 +637,7 @@ private fun SourcesSheet(model: LauncherModel, sources: MutableList<NewsSource>,
                         }
                     }
                 }
-                if (status.isNotEmpty()) { Spacer(Modifier.height(6.dp)); Text(status, color = Dim, fontSize = 13.sp) }
+                if (status.isNotEmpty()) { Spacer(Modifier.height(6.dp)); Text(status, color = tones.onP.copy(alpha = 0.75f), fontSize = 13.sp) }
                 Spacer(Modifier.height(40.dp))
             }
         }

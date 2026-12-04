@@ -292,8 +292,35 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         private set
     fun changePageAnim(v: String) { pageAnim = v; prefs.edit().putString("page_anim", v).apply() }
 
+    /**
+     * bitDroid: every home style keeps its own home screen. Leaving a style saves its layout
+     * (apps, folders, dock, tiles); coming back restores it exactly, instead of re-flowing the
+     * grid (which used to push Bloom's apps off the first page when you switched back).
+     */
+    private var fromSnap = false
+
     /** Apply a home style and the look that goes with it (users can still tweak it after). */
     fun applyHomeStyle(style: String, shape: String? = null) {
+        val from = topStyle
+        var snap: String? = null
+        if (from != style) {
+            if (loaded && (pages.isNotEmpty() || dock.isNotEmpty())) {
+                save()
+                prefs.edit().putString("layout_style_$from", prefs.getString("layout", null)).apply()
+            }
+            snap = prefs.getString("layout_style_$style", null)
+        }
+        fromSnap = snap != null
+        if (snap != null) {
+            dock.clear(); pages.clear(); folders.clear()
+            restoreFrom(snap)
+            if (pages.isEmpty()) pages.add(Page())
+            save()
+        }
+        try { applyStyleLook(style) } finally { fromSnap = false }
+    }
+
+    private fun applyStyleLook(style: String) {
         if (style == "bitdroid2") { applyBitDroid2(); return }
         if (style == "pixel") { applyPixel(); return }
         if (org.driftvane.launcher.ui.isMorphLike(style)) { applyMorphLike(style, "bitdroid"); return }
@@ -314,7 +341,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         columns = 4
         iconTheme = IconTheme.ORIGINAL
         reload()
-        reflowAll()
+        if (!fromSnap) reflowAll()
     }
 
     /** Pixel: the Pixel Launcher look. App names, 5 columns, search bar under the dock, Pixel drawer. */
@@ -335,9 +362,9 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         libraryStyle = LibraryStyle.DRAWER
         columns = 5
         iconTheme = IconTheme.ORIGINAL
-        for (i in pages.indices) pages[i] = pages[i].copy(widgets = pages[i].widgets.filter { it.id >= 0 })
+        if (!fromSnap) for (i in pages.indices) pages[i] = pages[i].copy(widgets = pages[i].widgets.filter { it.id >= 0 })
         reload()
-        reflowAll()
+        if (!fromSnap) reflowAll()
     }
 
     /** bitDroid 2: glass dock, search pill, pastel Material You icons, the glass bento page. */
@@ -359,7 +386,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         columns = 4
         iconTheme = IconTheme.ORIGINAL
         reload()
-        reflowAll()
+        if (!fromSnap) reflowAll()
     }
 
     /** Morph / Orbit: 4 columns, no labels, one tile shape for everything, outlined search bar. */
@@ -384,8 +411,11 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         columns = 4
         iconTheme = IconTheme.ORIGINAL
         // built-in tiles: Morph starts with them on page one, Orbit has its own first page
-        for (i in pages.indices) pages[i] = pages[i].copy(widgets = pages[i].widgets.filter { it.id >= 0 })
-        if (style == "morph") {
+        // (a style you've been in before already has its own tiles in its saved layout)
+        if (!fromSnap) for (i in pages.indices) pages[i] = pages[i].copy(widgets = pages[i].widgets.filter { it.id >= 0 })
+        if (fromSnap) {
+            // nothing to add: the saved layout is restored as it was
+        } else if (style == "morph") {
             ensurePage(0)
             val tiles = buildList {
                 add(WidgetItem(DT_MUSIC, 0, 0, 2, 2))
@@ -405,7 +435,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
             pages[0] = pages[0].copy(widgets = tiles + pages[0].widgets)
         }
         reload()
-        reflowAll()
+        if (!fromSnap) reflowAll()
     }
 
     /** Put a built-in tile (negative id) back on [page]. */
@@ -1183,6 +1213,7 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
 
     fun resetLayout() {
         prefs.edit().remove("layout").remove("hidden_home").apply()
+        prefs.edit().apply { prefs.all.keys.filter { it.startsWith("layout_style_") }.forEach { remove(it) } }.apply()
         dock.clear(); pages.clear(); folders.clear()
         syncLayout()
     }
@@ -1205,7 +1236,10 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     }
 
     private fun restore() {
-        val saved = prefs.getString("layout", null) ?: return
+        restoreFrom(prefs.getString("layout", null) ?: return)
+    }
+
+    private fun restoreFrom(saved: String) {
         runCatching {
             val o = JSONObject(saved)
             o.optJSONArray("dock")?.let { d -> for (i in 0 until d.length()) dock.add(d.getString(i)) }

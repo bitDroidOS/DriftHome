@@ -574,7 +574,7 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Pill("+ Widget", Color(0x66FFFFFF).copy(alpha = 0.18f)) { widgetPicker = true }
-                            if (isMorphLike(model.topStyle)) Pill("Style", Color(0x66FFFFFF).copy(alpha = 0.18f)) { styleOpen = true }
+                            Pill("Style", Color(0x66FFFFFF).copy(alpha = 0.18f)) { styleOpen = true }
                             Pill("Done", model.accent) { editMode = false }
                         }
                     }
@@ -664,7 +664,7 @@ fun HomeScreen(
                 onEdit = { homeMenu = false; editMode = true },
                 onWidgets = { homeMenu = false; widgetPicker = true },
                 onSettings = { homeMenu = false; settingsOpen = true },
-                onWallpaper = { homeMenu = false; if (isMorphLike(model.topStyle)) styleOpen = true else actions.openWallpaper() })
+                onWallpaper = { homeMenu = false; styleOpen = true })
         }
         Overlay(menuKey != null, onDismiss = { menuKey = null }, plain = true) {
             val k = menuKey

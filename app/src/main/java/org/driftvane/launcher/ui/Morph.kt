@@ -686,12 +686,16 @@ fun StyleSheet(model: LauncherModel, onWallpaper: () -> Unit) {
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 StyleButton("Change wallpaper", true, accent, Modifier.fillMaxWidth().weight(1f)) { onWallpaper() }
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    model.homeStyles.forEach { (id, name) ->
-                        StyleButton(name, model.topStyle == id, accent, Modifier.weight(1f).fillMaxHeight()) {
-                            if (model.topStyle != id) model.applyHomeStyle(id)
-                        }
-                    }
+            }
+        }
+        // bitDroid: quick home style picks, in every home style
+        Spacer(Modifier.height(18.dp))
+        Text("Home style · each one keeps its own home screen", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, fontWeight = FontWeight.W600)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            model.homeStyles.forEach { (id, name) ->
+                StyleButton(name, model.topStyle == id, accent, Modifier.weight(1f).fillMaxHeight()) {
+                    if (model.topStyle != id) model.applyHomeStyle(id)
                 }
             }
         }

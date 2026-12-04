@@ -102,7 +102,7 @@ fun SetupFlow(model: LauncherModel) {
     val accent = model.accent
 
     // wallpaper choice: coded Vee (default) or the AI art Vee
-    var wallpaperPick by remember { mutableStateOf(sp.getString("wp", "coded")!!) }
+    var wallpaperPick by remember { mutableStateOf(sp.getString("wp", "ripple")!!) }
     LaunchedEffect(wallpaperPick) { sp.edit().putString("wp", wallpaperPick).apply() }
 
     // slow drifting color behind everything
@@ -157,9 +157,11 @@ fun SetupFlow(model: LauncherModel) {
                             }
                         }
                         2 -> {
-                            Title("Pick your wallpaper", "Vee, the ${romName()} mascot. Change it any time in Wallpaper & style.")
+                            Title("Pick your wallpaper", "The ${romName()} ripple, or Vee, the mascot. Change it any time in Wallpaper & style.")
                             Spacer(Modifier.height(22.dp))
-                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                WallpaperCard(romName(), "Ripple", R.drawable.bitdroid_ripple, wallpaperPick == "ripple",
+                                    Modifier.weight(1f).fillMaxHeight()) { wallpaperPick = "ripple" }
                                 WallpaperCard("Vee", "Illustrated", R.drawable.vee_night, wallpaperPick == "coded",
                                     Modifier.weight(1f).fillMaxHeight()) { wallpaperPick = "coded" }
                                 WallpaperCard("Vee", "Art", R.drawable.vee_ai, wallpaperPick == "ai",
@@ -216,7 +218,9 @@ fun SetupFlow(model: LauncherModel) {
                 Spacer(Modifier.weight(1f))
                 OutlinePill(if (step == 0) "Let's go" else if (step == last) "Done" else "Next", filled = step == last) {
                     if (step < last) step++ else {
+                        // "ripple" is the system default wallpaper already, so there's nothing to set
                         if (wallpaperPick == "ai") applySetupWallpaper(context, R.drawable.vee_ai)
+                        if (wallpaperPick == "coded") applySetupWallpaper(context, R.drawable.vee_night)
                         sp.edit().clear().apply()
                         model.finishSetup(homeStyle, shape)
                     }
