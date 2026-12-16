@@ -580,8 +580,11 @@ fun HomeScreen(
                     }
                 }
                 if (pixel) {
-                    if (model.showDock) Dock(model, editMode, drag, handler, navPad = false)
-                    PixelSearchBar(model, Modifier.navigationBarsPadding().padding(bottom = 12.dp)) { searchOpen = true }
+                    // the search bar lives inside the dock, so it's one piece
+                    if (model.showDock) Dock(model, editMode, drag, handler, footer = {
+                        PixelSearchBar(model, Modifier.padding(bottom = 12.dp), inDock = true) { searchOpen = true }
+                    })
+                    else PixelSearchBar(model, Modifier.navigationBarsPadding().padding(bottom = 12.dp)) { searchOpen = true }
                 } else if (model.showDock) Dock(model, editMode, drag, handler)
                 else Spacer(Modifier.navigationBarsPadding().height(12.dp))
                 }
@@ -819,7 +822,8 @@ private fun PageDots(count: Int, current: Int, accent: Color) {
 }
 
 @Composable
-private fun Dock(model: LauncherModel, editMode: Boolean, drag: DragState, handler: ItemHandler, navPad: Boolean = true) {
+private fun Dock(model: LauncherModel, editMode: Boolean, drag: DragState, handler: ItemHandler, navPad: Boolean = true,
+    footer: (@Composable () -> Unit)? = null) {
     val dk = drag.key
     val base = model.dock.filter { it != dk }
     val h = drag.hover
@@ -830,12 +834,16 @@ private fun Dock(model: LauncherModel, editMode: Boolean, drag: DragState, handl
         else -> model.dock.toList()
     }
     val size = 58f * model.iconScale
-    Row(
+    // bitHome: the dock is one card; with a footer (Pixel's search bar) it sits inside it too
+    Column(
         Modifier.then(if (navPad) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 14.dp).padding(bottom = if (navPad) 10.dp else 2.dp)
             .fillMaxWidth()
             .onGloballyPositioned { drag.dockBounds = it.boundsInRoot() }
-            .then(dockModifier(model))
+            .then(dockModifier(model)),
+    ) {
+    Row(
+        Modifier.fillMaxWidth()
             .padding(vertical = 14.dp)
             .height((size + 4).dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -873,6 +881,8 @@ private fun Dock(model: LauncherModel, editMode: Boolean, drag: DragState, handl
                 }
             }
         }
+    }
+    if (footer != null) footer()
     }
 }
 

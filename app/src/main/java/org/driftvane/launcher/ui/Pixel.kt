@@ -107,11 +107,11 @@ fun PixelTop(model: LauncherModel, onNews: () -> Unit = {}) {
 
 /** Pixel's search bar under the dock: a bitDroid mark, "Search", and a mic. */
 @Composable
-fun PixelSearchBar(model: LauncherModel, modifier: Modifier = Modifier, onSearch: () -> Unit) {
+fun PixelSearchBar(model: LauncherModel, modifier: Modifier = Modifier, inDock: Boolean = false, onSearch: () -> Unit) {
     val ctx = LocalContext.current
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 20.dp).height(54.dp)
-            .clip(RoundedCornerShape(50)).background(Color(0xF0222127))
+        modifier.fillMaxWidth().padding(horizontal = if (inDock) 12.dp else 20.dp).height(if (inDock) 50.dp else 54.dp)
+            .clip(RoundedCornerShape(50)).background(if (inDock) Color.White.copy(alpha = 0.08f) else Color(0xF0222127))
             .clickable(remember { MutableInteractionSource() }, indication = null) { onSearch() }
             .padding(start = 14.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
